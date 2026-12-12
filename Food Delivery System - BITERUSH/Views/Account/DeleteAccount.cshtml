@@ -1,0 +1,33 @@
+@{
+    ViewData["Title"] = Html.T("Delete account", "مسح الحساب");
+    ViewData["BodyClass"] = "br-dark";
+    ViewData["FullWidth"] = true;
+    ViewData["HideFooter"] = true;
+}
+
+<div class="br-page">
+    <div class="br-page-head">
+        <div>
+            <p class="br-page-head__small font-playfair">@Html.T("Are you sure?", "متأكد؟")</p>
+            <h1 class="br-page-head__title font-anton">@Html.T("DELETE ACCOUNT", "مسح الحساب")</h1>
+        </div>
+    </div>
+
+    <div class="br-white-card br-form-card" style="max-width: 620px;">
+        <div class="br-sec-title br-sec-title--small">
+            <span class="br-sec-title__num" style="background: #e5484d;">!</span>
+            <div>
+                <h2 class="font-anton">@Html.T("This can't be undone", "مينفعش ترجع فيها")</h2>
+                <small>@Html.T("You won't be able to log in with this account again. Your cart will be emptied. Past orders and invoices are kept for records.", "مش هتقدر تدخل بالحساب ده تاني، والسلة هتتفضّى. الطلبات والفواتير القديمة بتفضل محفوظة.")</small>
+            </div>
+        </div>
+
+        <form asp-action="DeleteAccountConfirmed" method="post" class="br-btn-row">
+            <button type="submit" class="br-btn-danger">
+                <span class="br-ico br-ico--trash"></span>
+                @Html.T("Yes, delete my account", "أيوه، امسح حسابي")
+            </button>
+            <a class="br-btn br-btn--outline-navy br-btn--sm" asp-action="MyAccount">@Html.T("Cancel", "إلغاء")</a>
+        </form>
+    </div>
+</div>

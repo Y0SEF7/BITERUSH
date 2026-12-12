@@ -1,0 +1,166 @@
+@using System.Security.Claims
+@using BiteRush.BLL.Services
+@inject ICartService CartService
+@{
+    // Page options (set in each view):
+    //   ViewData["NavOverlay"] = true  -> navbar sits on top of the page (Home hero)
+    //   ViewData["BodyClass"]          -> class for <body> (e.g. "br-dark")
+    //   ViewData["FullWidth"]  = true  -> page draws its own layout (no Bootstrap container)
+    //   ViewData["HideFooter"] = true  -> no checker strip + footer (Menu, Cart, Checkout, ...)
+    bool navOverlay = ViewData["NavOverlay"] as bool? ?? false;
+    bool fullWidth = ViewData["FullWidth"] as bool? ?? false;
+    bool hideFooter = ViewData["HideFooter"] as bool? ?? false;
+    string controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    bool ar = Html.IsArabic();
+    bool isCustomer = User.IsInRole(Roles.Customer);
+
+    // Initials for the avatar, e.g. "Ahmed Mohamed" -> "AM"
+    string initials = "";
+    if (User.Identity!.IsAuthenticated)
+    {
+        var parts = (User.Identity.Name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        initials = string.Concat(parts.Take(2).Select(p => char.ToUpper(p[0])));
+    }
+
+    // The number on the cart icon
+    int cartCount = 0;
+    if (isCustomer)
+    {
+        cartCount = await CartService.CountAsync(int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!));
+    }
+}
+<!DOCTYPE html>
+<html lang="@(ar ? "ar" : "en")" dir="@(ar ? "rtl" : "ltr")">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - BiteRush</title>
+    <partial name="_Head" />
+    <link rel="stylesheet" href="~/Food_Delivery_System___BITERUSH.styles.css" asp-append-version="true" />
+</head>
+<body class="@ViewData["BodyClass"]">
+
+    <!-- ===== Navbar ===== -->
+    <header class="br-nav @(navOverlay ? "br-nav--overlay" : "")">
+        <div class="br-nav__left">
+            <a class="br-logo" asp-controller="Home" asp-action="Index">
+                <img src="~/images/home/logo-mark.svg" width="34" height="34" alt="" />
+                <span>@Html.T("BITERUSH", "بايت راش")</span>
+            </a>
+
+            <nav class="br-nav__links">
+                <a class="br-nav__link @(controller == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index">@Html.T("Home", "الرئيسية")</a>
+                <a class="br-nav__link @(controller == "Menu" ? "active" : "")" asp-controller="Menu" asp-action="Index">@Html.T("Menu", "المنيو")</a>
+                <a class="br-nav__link @(controller == "MyOrders" ? "active" : "")" asp-controller="MyOrders" asp-action="Index">@Html.T("My Orders", "طلباتي")</a>
+                <a class="br-nav__link" href="/#about">@Html.T("About", "من نحن")</a>
+            </nav>
+        </div>
+
+        <div class="br-nav__actions">
+            <span class="br-nav__phone" dir="ltr">
+                <img src="~/images/home/icon-phone.svg" width="16" height="16" alt="" />
+                +20 100 123 4567
+            </span>
+
+            <partial name="_LangSwitch" model="@("")" />
+
+            @if (User.Identity.IsAuthenticated)
+            {
+                @if (isCustomer)
+                {
+                    <a class="br-cart" asp-controller="Cart" asp-action="Index" aria-label="Cart">
+                        <img src="~/images/home/icon-cart.svg" width="20" height="20" alt="" />
+                        <span class="br-cart__count">@cartCount</span>
+                    </a>
+                    <a class="br-avatar" asp-controller="Account" asp-action="MyAccount" title="@User.Identity.Name">@initials</a>
+                }
+
+                @if (User.IsInRole(Roles.Admin))
+                {
+                    <a class="br-btn-yellow" asp-controller="Dashboard" asp-action="Index">@Html.T("Dashboard", "لوحة التحكم")</a>
+                    <span class="br-avatar" title="@User.Identity.Name">@initials</span>
+                }
+
+                <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                    <button type="submit" class="br-btn-outline">
+                        <img class="br-flip" src="~/images/home/icon-logout.svg" width="18" height="18" alt="" />
+                        @Html.T("Logout", "خروج")
+                    </button>
+                </form>
+            }
+            else
+            {
+                <a class="br-btn-outline" asp-controller="Account" asp-action="Login">@Html.T("Login", "دخول")</a>
+                <a class="br-btn-yellow" asp-controller="Account" asp-action="Register">@Html.T("Register", "حساب جديد")</a>
+            }
+        </div>
+    </header>
+
+    <!-- ===== Page ===== -->
+    <main role="main">
+        @if (fullWidth)
+        {
+            @RenderBody()
+        }
+        else
+        {
+            <div class="container py-4">
+                @RenderBody()
+            </div>
+        }
+    </main>
+
+    <partial name="_Messages" />
+
+    @if (!hideFooter)
+    {
+        <!-- ===== Checker strip + footer ===== -->
+        <div class="br-checker"></div>
+
+        <footer class="br-footer">
+            <div class="br-footer__inner">
+                <div class="br-footer__col br-footer__col--brand">
+                    <a class="br-logo" asp-controller="Home" asp-action="Index">
+                        <img src="~/images/home/logo-mark.svg" width="34" height="34" alt="" />
+                        <span>@Html.T("BITERUSH", "بايت راش")</span>
+                    </a>
+                    <p class="br-footer__about">@Html.T("Fresh food, fast delivery.", "أكل طازة، وتوصيل سريع.")<br />@Html.T("Order in a few clicks — pay at your door.", "اطلب في كام ضغطة — وادفع على الباب.")</p>
+                    <partial name="_LangSwitch" model="@("br-footer__lang")" />
+                </div>
+
+                <div class="br-footer__col">
+                    <span class="br-footer__title">@Html.T("Menu", "المنيو")</span>
+                    <a class="br-footer__link" asp-controller="Menu" asp-action="Index" asp-route-search="Burger">@Html.T("Burgers", "برجر")</a>
+                    <a class="br-footer__link" asp-controller="Menu" asp-action="Index" asp-route-search="Chicken">@Html.T("Chicken", "فراخ")</a>
+                    <a class="br-footer__link" asp-controller="Menu" asp-action="Index" asp-route-search="Pizza">@Html.T("Pizza", "بيتزا")</a>
+                    <a class="br-footer__link" asp-controller="Menu" asp-action="Index">@Html.T("Drinks", "مشروبات")</a>
+                </div>
+
+                <div class="br-footer__col">
+                    <span class="br-footer__title">@Html.T("Contact", "تواصل معنا")</span>
+                    <span class="br-footer__link"><img src="~/images/home/icon-phone.svg" width="16" height="16" alt="" /><span dir="ltr">+20 100 123 4567</span></span>
+                    <span class="br-footer__link"><img src="~/images/home/icon-pin.svg" width="16" height="16" alt="" />@Html.T("Dokki, Giza, Egypt", "الدقي، الجيزة، مصر")</span>
+                    <span class="br-footer__link"><img src="~/images/home/icon-mail.svg" width="16" height="16" alt="" />hello@@biterush.com</span>
+                </div>
+
+                <div class="br-footer__col">
+                    <span class="br-footer__title">@Html.T("Payment", "الدفع")</span>
+                    <div class="br-footer__pay">
+                        <span class="br-footer__pay-icon"><img src="~/images/home/icon-cash.svg" width="22" height="22" alt="" /></span>
+                        <span>
+                            <strong>@Html.T("Cash on Delivery", "الدفع عند الاستلام")</strong>
+                            <small>@Html.T("Pay when your order arrives", "ادفع لما طلبك يوصل")</small>
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="br-footer__copy">© 2026 BiteRush · @Html.T("Database Course Project", "مشروع مادة قواعد البيانات")</div>
+        </footer>
+    }
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,173 @@
+@model CheckoutDto
+@{
+    ViewData["Title"] = Html.T("Checkout", "إتمام الطلب");
+    ViewData["BodyClass"] = "br-dark";
+    ViewData["FullWidth"] = true;
+    ViewData["HideFooter"] = true;
+
+    var cart = (CartDto)ViewBag.Cart;
+}
+
+<div class="br-page">
+
+    <!-- ===== Title + steps ===== -->
+    <div class="br-page-head">
+        <div>
+            <p class="br-page-head__small font-playfair">@Html.T("One last step", "آخر خطوة")</p>
+            <h1 class="br-page-head__title font-anton">@Html.T("CHECKOUT", "إتمام الطلب")</h1>
+        </div>
+        <partial name="_CheckoutSteps" model="2" />
+    </div>
+
+    <form asp-action="Checkout" method="post" class="br-two-col">
+
+        <!-- ===== Left: delivery details + payment ===== -->
+        <div class="br-white-card br-form-card">
+            <div asp-validation-summary="ModelOnly" class="br-form-error"></div>
+
+            <div class="br-sec-title">
+                <span class="br-sec-title__num">1</span>
+                <h2 class="font-anton">@Html.T("DELIVERY DETAILS", "بيانات التوصيل")</h2>
+            </div>
+
+            <div class="br-grid-2">
+                <div class="br-field">
+                    <label asp-for="DeliveryName">@Html.T("Full name", "الاسم بالكامل")</label>
+                    <div class="br-input">
+                        <span class="br-ico br-ico--user"></span>
+                        <input asp-for="DeliveryName" />
+                    </div>
+                    <span asp-validation-for="DeliveryName"></span>
+                </div>
+
+                <div class="br-field">
+                    <label asp-for="DeliveryPhone">@Html.T("Phone number", "رقم الموبايل")</label>
+                    <div class="br-input">
+                        <span class="br-ico br-ico--phone"></span>
+                        <input asp-for="DeliveryPhone" type="tel" dir="ltr" />
+                    </div>
+                    <span asp-validation-for="DeliveryPhone"></span>
+                </div>
+            </div>
+
+            <div class="br-field">
+                <label asp-for="Street">@Html.T("Street address", "العنوان (الشارع)")</label>
+                <div class="br-input">
+                    <span class="br-ico br-ico--pin"></span>
+                    <input asp-for="Street" />
+                </div>
+                <span asp-validation-for="Street"></span>
+            </div>
+
+            <div class="br-grid-2">
+                <div class="br-field">
+                    <label asp-for="Area">@Html.T("City / Area", "المدينة / المنطقة")</label>
+                    <div class="br-input">
+                        <span class="br-ico br-ico--pin"></span>
+                        <input asp-for="Area" />
+                    </div>
+                    <span asp-validation-for="Area"></span>
+                </div>
+
+                <div class="br-field">
+                    <label asp-for="BuildingDetails">@Html.T("Building / Floor / Apt", "العمارة / الدور / الشقة")</label>
+                    <div class="br-input">
+                        <span class="br-ico br-ico--bld"></span>
+                        <input asp-for="BuildingDetails" />
+                    </div>
+                    <span asp-validation-for="BuildingDetails"></span>
+                </div>
+            </div>
+
+            <div class="br-field">
+                <label asp-for="Notes">@Html.T("Notes for the rider (optional)", "ملاحظات للطيار (اختياري)")</label>
+                <div class="br-input br-input--area">
+                    <span class="br-ico br-ico--pen"></span>
+                    <textarea asp-for="Notes" placeholder="@Html.T("Please call when you arrive…", "اتصل لما توصل لو سمحت…")"></textarea>
+                </div>
+                <span asp-validation-for="Notes"></span>
+            </div>
+
+            <hr class="br-divider" />
+
+            <div class="br-sec-title">
+                <span class="br-sec-title__num">2</span>
+                <h2 class="font-anton">@Html.T("PAYMENT METHOD", "طريقة الدفع")</h2>
+            </div>
+
+            <!-- Cash on Delivery is the only payment method -->
+            <div class="br-pay-option">
+                <span class="br-radio"></span>
+                <span class="br-pay-option__icon"><span class="br-ico br-ico--24 br-ico--cash"></span></span>
+                <span class="br-pay-option__text">
+                    <strong>@Html.T("Cash on Delivery", "الدفع عند الاستلام")</strong>
+                    <small>@Html.T("Pay the rider in cash when your order arrives.", "ادفع للطيار كاش لما طلبك يوصل.")</small>
+                </span>
+                <span class="br-badge br-badge--green">@Html.T("Selected", "مختار")</span>
+            </div>
+
+            <div class="br-pay-option br-pay-option--off">
+                <span class="br-radio"></span>
+                <span class="br-pay-option__icon"><span class="br-ico br-ico--24 br-ico--card"></span></span>
+                <span class="br-pay-option__text">
+                    <strong>@Html.T("Credit / Debit card", "كارت فيزا / ميزة")</strong>
+                    <small>@Html.T("Online payment is not available yet.", "الدفع أونلاين مش متاح لسه.")</small>
+                </span>
+                <span class="br-badge br-badge--grey">@Html.T("Coming soon", "قريبًا")</span>
+            </div>
+        </div>
+
+        <!-- ===== Right: your order ===== -->
+        <aside class="br-summary br-summary--14">
+            <h2 class="br-summary__title font-anton">@Html.T("YOUR ORDER", "طلبك")</h2>
+
+            @foreach (var item in cart.Items)
+            {
+                <div class="br-summary__item">
+                    <img src="@(string.IsNullOrEmpty(item.ImagePath) ? "/images/no-image.svg" : item.ImagePath)" alt="" />
+                    <div>
+                        <strong>@Html.Name(item.NameEn, item.NameAr)</strong>
+                        <small>× @item.Quantity</small>
+                    </div>
+                    <span>@Html.Money(item.LineTotal)</span>
+                </div>
+            }
+
+            <hr />
+
+            <div class="br-summary__row">
+                <span>@Html.T("Subtotal", "المجموع")</span>
+                <span>@Html.Money(cart.Subtotal)</span>
+            </div>
+            <div class="br-summary__row">
+                <span>@Html.T("Delivery fee", "رسوم التوصيل")</span>
+                <span>@Html.Money(cart.DeliveryFee)</span>
+            </div>
+
+            <hr />
+
+            <div class="br-summary__total">
+                <strong>@Html.T("Total to pay on delivery", "المطلوب دفعه عند الاستلام")</strong>
+                <span class="font-anton">@Html.Money(cart.Total)</span>
+            </div>
+
+            <div class="br-summary__box br-summary__box--time">
+                <span class="br-ico br-ico--20 br-ico--clock"></span>
+                @Html.T("Estimated delivery: 30–40 min", "وقت التوصيل المتوقع: 30–40 دقيقة")
+            </div>
+
+            <button type="submit" class="br-btn br-btn--yellow br-btn--block">
+                @Html.T("Place order", "أكّد الطلب")
+                <span class="br-ico br-ico--arrow br-flip"></span>
+            </button>
+
+            <p class="br-summary__note">@Html.T("You will pay", "هتدفع") @Html.Money(cart.Total) @Html.T("in cash when the order arrives.", "كاش لما الطلب يوصل.")</p>
+
+            <div class="br-summary__checker"></div>
+        </aside>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

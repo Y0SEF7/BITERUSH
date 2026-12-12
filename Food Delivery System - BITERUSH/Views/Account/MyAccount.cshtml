@@ -1,0 +1,193 @@
+@model AccountDto
+@{
+    ViewData["Title"] = Html.T("My Account", "حسابي");
+    ViewData["BodyClass"] = "br-dark";
+    ViewData["FullWidth"] = true;
+    ViewData["HideFooter"] = true;
+
+    var parts = Model.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    string initials = string.Concat(parts.Take(2).Select(p => char.ToUpper(p[0])));
+}
+
+<div class="br-page">
+
+    <div class="br-page-head">
+        <div>
+            <p class="br-page-head__small font-playfair">@Html.T("Manage your details", "عدّل بياناتك")</p>
+            <h1 class="br-page-head__title font-anton">@Html.T("MY ACCOUNT", "حسابي")</h1>
+        </div>
+    </div>
+
+    <div class="br-account">
+
+        <!-- ===== Left: profile card ===== -->
+        <aside class="br-profile">
+            <span class="br-profile__avatar font-anton">@initials</span>
+            <h2 class="br-profile__name font-anton">@Model.FullName</h2>
+            <p class="br-profile__email">@Model.Email</p>
+            <span class="br-badge br-badge--yellow">@Html.T("Customer · since", "عميل · من") @Html.Date(Model.CreatedAt, "MMM yyyy")</span>
+
+            <div class="br-profile__stats">
+                <div class="br-profile__stat">
+                    <span class="font-anton">@Model.OrdersCount</span>
+                    <small>@Html.T("Orders", "طلبات")</small>
+                </div>
+                <div class="br-profile__stat">
+                    <span class="font-anton">@Model.DeliveredCount</span>
+                    <small>@Html.T("Delivered", "اتوصلت")</small>
+                </div>
+                <div class="br-profile__stat">
+                    <span class="font-anton">@Model.ActiveCount</span>
+                    <small>@Html.T("Active", "حالية")</small>
+                </div>
+            </div>
+
+            <hr />
+
+            <div class="br-danger">
+                <strong><span class="br-ico br-ico--alert"></span>@Html.T("Danger zone", "منطقة الخطر")</strong>
+                <p>@Html.T("Deleting your account removes your cart. Past orders and invoices are kept for records.", "مسح الحساب بيفضّي السلة. الطلبات والفواتير القديمة بتفضل محفوظة.")</p>
+                <a class="br-btn-danger" asp-action="DeleteAccount">
+                    <span class="br-ico br-ico--trash"></span>
+                    @Html.T("Delete my account", "امسح حسابي")
+                </a>
+            </div>
+        </aside>
+
+        <!-- ===== Right: edit form ===== -->
+        <form asp-action="MyAccount" method="post" class="br-white-card br-form-card br-form-card--18">
+            <div asp-validation-summary="ModelOnly" class="br-form-error"></div>
+
+            <!-- 1) Personal info -->
+            <div class="br-sec-title br-sec-title--small">
+                <span class="br-sec-title__num">1</span>
+                <div>
+                    <h2 class="font-anton">@Html.T("Personal info", "البيانات الشخصية")</h2>
+                    <small>@Html.T("Your name, phone and email", "اسمك وموبايلك والإيميل")</small>
+                </div>
+            </div>
+
+            <div class="br-grid-3">
+                <div class="br-field">
+                    <label asp-for="FullName">@Html.T("Full name", "الاسم بالكامل")</label>
+                    <div class="br-input br-input--52">
+                        <span class="br-ico br-ico--user"></span>
+                        <input asp-for="FullName" />
+                    </div>
+                    <span asp-validation-for="FullName"></span>
+                </div>
+                <div class="br-field">
+                    <label asp-for="Phone">@Html.T("Phone", "الموبايل")</label>
+                    <div class="br-input br-input--52">
+                        <span class="br-ico br-ico--phone"></span>
+                        <input asp-for="Phone" type="tel" dir="ltr" />
+                    </div>
+                    <span asp-validation-for="Phone"></span>
+                </div>
+                <div class="br-field">
+                    <label asp-for="Email">@Html.T("Email", "الإيميل")</label>
+                    <div class="br-input br-input--52">
+                        <span class="br-ico br-ico--mail"></span>
+                        <input asp-for="Email" dir="ltr" />
+                    </div>
+                    <span asp-validation-for="Email"></span>
+                </div>
+            </div>
+
+            <hr class="br-divider" />
+
+            <!-- 2) Delivery address -->
+            <div class="br-sec-title br-sec-title--small">
+                <span class="br-sec-title__num">2</span>
+                <div>
+                    <h2 class="font-anton">@Html.T("Delivery address", "عنوان التوصيل")</h2>
+                    <small>@Html.T("Used by default when you check out", "بيتكتب لوحده لما تطلب")</small>
+                </div>
+            </div>
+
+            <div class="br-grid-3">
+                <div class="br-field">
+                    <label asp-for="Street">@Html.T("Street", "الشارع")</label>
+                    <div class="br-input br-input--52">
+                        <span class="br-ico br-ico--pin"></span>
+                        <input asp-for="Street" />
+                    </div>
+                    <span asp-validation-for="Street"></span>
+                </div>
+                <div class="br-field">
+                    <label asp-for="Area">@Html.T("Area", "المنطقة")</label>
+                    <div class="br-input br-input--52">
+                        <input asp-for="Area" />
+                    </div>
+                    <span asp-validation-for="Area"></span>
+                </div>
+                <div class="br-field">
+                    <label asp-for="BuildingDetails">@Html.T("Bldg / Floor / Apt", "العمارة / الدور / الشقة")</label>
+                    <div class="br-input br-input--52">
+                        <span class="br-ico br-ico--bld"></span>
+                        <input asp-for="BuildingDetails" />
+                    </div>
+                    <span asp-validation-for="BuildingDetails"></span>
+                </div>
+            </div>
+
+            <hr class="br-divider" />
+
+            <!-- 3) Change password -->
+            <div class="br-sec-title br-sec-title--small">
+                <span class="br-sec-title__num">3</span>
+                <div>
+                    <h2 class="font-anton">@Html.T("Change password", "تغيير الباسورد")</h2>
+                    <small>@Html.T("Leave empty to keep your current password", "سيبها فاضية لو مش عايز تغيّر الباسورد")</small>
+                </div>
+            </div>
+
+            <div class="br-grid-3">
+                <div class="br-field">
+                    <label asp-for="CurrentPassword">@Html.T("Current password", "الباسورد الحالي")</label>
+                    <div class="br-input br-input--52">
+                        <span class="br-ico br-ico--lock"></span>
+                        <input asp-for="CurrentPassword" type="password" placeholder="••••••••" />
+                        <!-- show / hide the password -->
+                        <button type="button" class="br-eye" aria-label="@Html.T("Show password", "اظهر الباسورد")"
+                                onclick="var i = this.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password';">
+                            <span class="br-ico br-ico--eye"></span>
+                        </button>
+                    </div>
+                    <span asp-validation-for="CurrentPassword"></span>
+                </div>
+                <div class="br-field">
+                    <label asp-for="NewPassword">@Html.T("New password", "الباسورد الجديد")</label>
+                    <div class="br-input br-input--52">
+                        <span class="br-ico br-ico--lock"></span>
+                        <input asp-for="NewPassword" type="password" placeholder="@Html.T("New password", "الباسورد الجديد")" />
+                    </div>
+                    <span asp-validation-for="NewPassword"></span>
+                </div>
+                <div class="br-field">
+                    <label asp-for="ConfirmNewPassword">@Html.T("Confirm new password", "أكّد الباسورد الجديد")</label>
+                    <div class="br-input br-input--52">
+                        <span class="br-ico br-ico--lock"></span>
+                        <input asp-for="ConfirmNewPassword" type="password" placeholder="@Html.T("Repeat password", "اكتبه تاني")" />
+                    </div>
+                    <span asp-validation-for="ConfirmNewPassword"></span>
+                </div>
+            </div>
+
+            <div class="br-account-foot">
+                <span><span class="br-ico br-ico--16 br-ico--check"></span>@Html.T("Your data is used only for your orders", "بياناتك بتستخدم في طلباتك بس")</span>
+                <div class="br-btn-row">
+                    <a class="br-btn br-btn--outline-navy br-btn--sm" asp-action="MyAccount">@Html.T("Cancel", "إلغاء")</a>
+                    <button type="submit" class="br-btn br-btn--yellow br-btn--sm">
+                        <span class="br-ico br-ico--check"></span>
+                        @Html.T("Save changes", "احفظ التعديلات")
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

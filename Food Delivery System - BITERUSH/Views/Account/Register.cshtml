@@ -1,0 +1,141 @@
+@model RegisterDto
+@{
+    ViewData["Title"] = Html.T("Register", "حساب جديد");
+    Layout = "_AuthLayout";
+}
+
+<div class="br-auth">
+
+    <!-- ===== Left: picture panel ===== -->
+    <div class="br-auth__hero br-auth__hero--blue">
+        <img class="br-auth__hero-img" src="~/images/home/chicken-burger.png" alt="" />
+
+        <div class="br-auth__headline">
+            <span>@Html.T("JOIN THE", "انضم")</span>
+            <span>@Html.T("CLUB!", "لينا!")</span>
+            <small>@Html.T("FIRST ORDER ON US", "أول طلب علينا")</small>
+        </div>
+
+        <div class="br-auth__badge">@Html.T("Fresh", "طازة")<br />@Html.T("& Hot", "وسخنة")</div>
+
+        <div class="br-auth__tags">
+            <span>@Html.T("Fresh", "طازة")</span>
+            <span>@Html.T("Tasty", "لذيذة")</span>
+            <span>@Html.T("Fast Delivery", "توصيل سريع")</span>
+        </div>
+
+        <div class="br-auth__checker"></div>
+    </div>
+
+    <!-- ===== Right: register form ===== -->
+    <form class="br-auth-card br-auth-card--register" asp-action="Register" method="post">
+
+        <div class="br-auth-card__top">
+            <a class="br-logo br-logo--navy" asp-controller="Home" asp-action="Index">
+                <img src="~/images/auth/logo-mark-navy.svg" width="34" height="34" alt="" />
+                <span>@Html.T("BITERUSH", "بايت راش")</span>
+            </a>
+            <partial name="_LangSwitch" model="@("br-lang--light")" />
+        </div>
+
+        <p class="br-auth-card__hello font-playfair">@Html.T("Let’s get started", "يلا نبدأ")</p>
+        <h1 class="br-auth-card__title font-anton">@Html.T("CREATE ACCOUNT", "حساب جديد")</h1>
+
+        <div asp-validation-summary="ModelOnly"></div>
+
+        <div class="br-field">
+            <label asp-for="FullName">@Html.T("Full name", "الاسم بالكامل")</label>
+            <div class="br-input">
+                <span class="br-ico br-ico--user"></span>
+                <input asp-for="FullName" placeholder="@Html.T("Ahmed Mohamed", "أحمد محمد")" autocomplete="name" />
+            </div>
+            <span asp-validation-for="FullName"></span>
+        </div>
+
+        <div class="br-row-2">
+            <div class="br-field">
+                <label asp-for="Phone">@Html.T("Phone", "الموبايل")</label>
+                <div class="br-input">
+                    <span class="br-ico br-ico--phone"></span>
+                    <input asp-for="Phone" placeholder="010 1234 5678" autocomplete="tel" dir="ltr" />
+                </div>
+                <span asp-validation-for="Phone"></span>
+            </div>
+
+            <div class="br-field">
+                <label asp-for="Email">@Html.T("Email", "الإيميل")</label>
+                <div class="br-input">
+                    <span class="br-ico br-ico--mail"></span>
+                    <input asp-for="Email" placeholder="ahmed@gmail.com" autocomplete="email" dir="ltr" />
+                </div>
+                <span asp-validation-for="Email"></span>
+            </div>
+        </div>
+
+        <div class="br-row-3">
+            <div class="br-field">
+                <label asp-for="Street">@Html.T("Street", "الشارع")</label>
+                <div class="br-input">
+                    <span class="br-ico br-ico--pin"></span>
+                    <input asp-for="Street" placeholder="@Html.T("12 Tahrir St", "12 ش التحرير")" />
+                </div>
+                <span asp-validation-for="Street"></span>
+            </div>
+
+            <div class="br-field">
+                <label asp-for="Area">@Html.T("Area", "المنطقة")</label>
+                <div class="br-input">
+                    <input asp-for="Area" placeholder="@Html.T("Dokki", "الدقي")" />
+                </div>
+                <span asp-validation-for="Area"></span>
+            </div>
+
+            <div class="br-field">
+                <label asp-for="BuildingDetails">@Html.T("Bldg / Floor / Apt", "العمارة / الدور / الشقة")</label>
+                <div class="br-input">
+                    <input asp-for="BuildingDetails" placeholder="@Html.T("B5, F3, A12", "ع5، د3، ش12")" />
+                </div>
+                <span asp-validation-for="BuildingDetails"></span>
+            </div>
+        </div>
+
+        <div class="br-row-2">
+            <div class="br-field">
+                <label asp-for="Password">@Html.T("Password", "كلمة السر")</label>
+                <div class="br-input">
+                    <span class="br-ico br-ico--lock"></span>
+                    <input asp-for="Password" type="password" placeholder="••••••••" autocomplete="new-password" />
+                </div>
+                <span asp-validation-for="Password"></span>
+            </div>
+
+            <div class="br-field">
+                <label asp-for="ConfirmPassword">@Html.T("Confirm password", "تأكيد كلمة السر")</label>
+                <div class="br-input">
+                    <span class="br-ico br-ico--lock"></span>
+                    <input asp-for="ConfirmPassword" type="password" placeholder="••••••••" autocomplete="new-password" />
+                </div>
+                <span asp-validation-for="ConfirmPassword"></span>
+            </div>
+        </div>
+
+        <div class="br-field">
+            <label class="br-check">
+                <input asp-for="AcceptTerms" type="checkbox" />
+                @Html.T("I agree to the terms & privacy policy", "موافق على الشروط وسياسة الخصوصية")
+            </label>
+            <span asp-validation-for="AcceptTerms"></span>
+        </div>
+
+        <button type="submit" class="br-auth-btn br-auth-btn--yellow">
+            @Html.T("Create account", "إنشاء الحساب")
+            <img class="br-flip" src="~/images/auth/icon-arrow-dark.svg" width="18" height="18" alt="" />
+        </button>
+
+        <p class="br-switch">@Html.T("Already have an account?", "عندك حساب؟")<a asp-action="Login">@Html.T("Login", "سجّل دخول")</a></p>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

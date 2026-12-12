@@ -1,0 +1,134 @@
+@model OrdersPageViewModel
+@{
+    ViewData["Title"] = Html.T("Orders", "الطلبات");
+    Layout = "_AdminLayout";
+
+    // After changing a status, come back to the same page (same filter, search and page number)
+    string returnUrl = Context.Request.Path + Context.Request.QueryString;
+
+    string[] statuses = { "Pending", "Preparing", "OutForDelivery", "Delivered", "Cancelled" };
+    string[] editable = { "Pending", "Preparing", "OutForDelivery", "Cancelled" };    // Delivered = "Mark delivered & paid" on the details page
+
+    var pager = new PagerViewModel
+    {
+        Page = Model.Page,
+        TotalPages = Model.TotalPages,
+        RouteValues = new Dictionary<string, string?> { ["status"] = Model.Status, ["search"] = Model.Search }
+    };
+}
+
+<!-- ===== Title ===== -->
+<div class="ad-top">
+    <div>
+        <p class="ad-top__small font-playfair">@Html.T("All customer orders", "كل طلبات العملاء")</p>
+        <h1 class="ad-top__title font-anton">@Html.T("ORDERS", "الطلبات")</h1>
+    </div>
+    <div class="ad-top__actions">
+        <form class="ad-search ad-search--wide" asp-action="Index" method="get">
+            @if (!string.IsNullOrEmpty(Model.Status))
+            {
+                <input type="hidden" name="status" value="@Model.Status" />
+            }
+            <span class="ad-ico ad-ico--18 ad-ico--search"></span>
+            <input type="text" name="search" value="@Model.Search" placeholder="@Html.T("Search orders, products…", "دوّر على طلب أو منتج…")" />
+        </form>
+        <a class="ad-round" asp-action="Index" asp-route-status="Pending" title="@Html.T("Pending orders", "الطلبات المنتظرة")">
+            <span class="ad-ico ad-ico--bell"></span>
+        </a>
+    </div>
+</div>
+
+<!-- ===== Status filter ===== -->
+<div class="ad-filters">
+    <a class="ad-filter @(string.IsNullOrEmpty(Model.Status) ? "active" : "")" asp-action="Index" asp-route-search="@Model.Search">
+        @Html.T("All", "الكل") <small>@Model.AllCount</small>
+    </a>
+    @foreach (var s in statuses)
+    {
+        <a class="ad-filter @(Model.Status == s ? "active" : "")" asp-action="Index" asp-route-status="@s" asp-route-search="@Model.Search">
+            @Html.Status(s) <small class="n-@s">@Model.CountByStatus.GetValueOrDefault(s)</small>
+        </a>
+    }
+</div>
+
+<!-- ===== Table ===== -->
+<div class="ad-card">
+    <div class="ad-table" style="--cols: 100px minmax(0, 152px) 56px 96px 130px minmax(0, 170px) minmax(0, 140px) 96px;">
+        <div class="ad-tr ad-tr--head">
+            <span>@Html.T("Order", "الطلب")</span>
+            <span>@Html.T("Customer", "العميل")</span>
+            <span class="ad-center">@Html.T("Items", "الأصناف")</span>
+            <span>@Html.T("Total", "الإجمالي")</span>
+            <span>@Html.T("Payment", "الدفع")</span>
+            <span>@Html.T("Status", "الحالة")</span>
+            <span>@Html.T("Date", "التاريخ")</span>
+            <span></span>
+        </div>
+
+        @if (Model.Orders.Count == 0)
+        {
+            <div class="ad-empty">@Html.T("No orders found.", "مفيش طلبات.")</div>
+        }
+
+        @foreach (var order in Model.Orders)
+        {
+            bool finished = order.Status == "Delivered" || order.Status == "Cancelled";
+
+            <div class="ad-tr">
+                <a class="ad-bold text-decoration-none" asp-action="Details" asp-route-id="@order.Id">#@order.OrderNumber</a>
+
+                <span class="ad-cust">
+                    <strong>@order.DeliveryName</strong>
+                    <small dir="ltr">@order.DeliveryPhone</small>
+                </span>
+
+                <span class="ad-center">@order.ItemsCount</span>
+
+                <span class="ad-bold">@Html.Money(order.Total)</span>
+
+                <span class="ad-paycell">
+                    <span><span class="ad-ico ad-ico--14 ad-ico--cash"></span>@Html.T("Cash on delivery", "عند الاستلام")</span>
+                    <b class="c-@order.PaymentStatus">@Html.Payment(order.PaymentStatus)</b>
+                </span>
+
+                <span>
+                    @if (finished)
+                    {
+                        <span class="ad-status ad-status--@order.Status">@Html.Status(order.Status)</span>
+                    }
+                    else
+                    {
+                        <!-- Choosing a new status saves it right away -->
+                        <form class="ad-status-form" asp-action="UpdateStatus" asp-route-id="@order.Id" method="post">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <label class="ad-status ad-status--select ad-status--@order.Status">
+                                <select name="status" onchange="this.form.submit()" aria-label="@Html.T("Status", "الحالة")">
+                                    @foreach (var s in editable)
+                                    {
+                                        <option value="@s" selected="@(s == order.Status)">@Html.Status(s)</option>
+                                    }
+                                </select>
+                                <span class="ad-ico ad-ico--14 ad-ico--chev"></span>
+                            </label>
+                        </form>
+                    }
+                </span>
+
+                <span class="ad-muted" style="font-size: 12px;">@Html.Date(order.OrderDate, "dd MMM · hh:mm tt")</span>
+
+                <span class="ad-end">
+                    <a class="ad-invoice-btn" asp-action="Details" asp-route-id="@order.Id">
+                        <span class="ad-ico ad-ico--14 ad-ico--receipt"></span>
+                        @Html.T("Invoice", "الفاتورة")
+                    </a>
+                </span>
+            </div>
+        }
+    </div>
+
+    <!-- ===== Footer: count + pages ===== -->
+    <div class="ad-table-foot">
+        <span>@Html.T("Showing", "عرض") @Model.Orders.Count @Html.T("of", "من") @Model.FilteredCount @Html.T("orders", "طلب")</span>
+        <partial name="_AdminPager" model="pager" />
+    </div>
+</div>

@@ -1,0 +1,106 @@
+@model InvoicesPageViewModel
+@{
+    ViewData["Title"] = Html.T("Invoices", "الفواتير");
+    Layout = "_AdminLayout";
+
+    var pager = new PagerViewModel
+    {
+        Page = Model.Page,
+        TotalPages = Model.TotalPages,
+        RouteValues = new Dictionary<string, string?> { ["search"] = Model.Search }
+    };
+}
+
+<!-- ===== Title ===== -->
+<div class="ad-top">
+    <div>
+        <p class="ad-top__small font-playfair">@Html.T("One invoice for every order", "فاتورة لكل طلب")</p>
+        <h1 class="ad-top__title font-anton">@Html.T("INVOICES", "الفواتير")</h1>
+    </div>
+    <div class="ad-top__actions">
+        <form class="ad-search ad-search--wide" asp-action="Index" method="get">
+            <span class="ad-ico ad-ico--18 ad-ico--search"></span>
+            <input type="text" name="search" value="@Model.Search" placeholder="@Html.T("Search invoice, order, customer…", "دوّر على فاتورة أو طلب أو عميل…")" />
+        </form>
+    </div>
+</div>
+
+<!-- ===== Totals ===== -->
+<div class="ad-mini-stats">
+    <div class="ad-card ad-mini-stat">
+        <span class="ad-stat__icon"><span class="ad-ico ad-ico--receipt"></span></span>
+        <div>
+            <small>@Html.T("Invoices", "الفواتير")</small>
+            <span class="font-anton">@Model.FilteredCount</span>
+        </div>
+    </div>
+    <div class="ad-card ad-mini-stat">
+        <span class="ad-stat__icon" style="color: #18a058;"><span class="ad-ico ad-ico--cash"></span></span>
+        <div>
+            <small>@Html.T("Paid (cash collected)", "مدفوع (اتحصّل)")</small>
+            <span class="font-anton">@Html.Money(Model.PaidTotal)</span>
+        </div>
+    </div>
+    <div class="ad-card ad-mini-stat">
+        <span class="ad-stat__icon" style="color: #f08a00;"><span class="ad-ico ad-ico--clock"></span></span>
+        <div>
+            <small>@Html.T("Unpaid (on the way)", "غير مدفوع (لسه)")</small>
+            <span class="font-anton">@Html.Money(Model.UnpaidTotal)</span>
+        </div>
+    </div>
+</div>
+
+<!-- ===== Table ===== -->
+<div class="ad-card">
+    <div class="ad-table" style="--cols: 110px 110px minmax(0, 1fr) minmax(0, 150px) 110px 100px 96px;">
+        <div class="ad-tr ad-tr--head">
+            <span>@Html.T("Invoice", "الفاتورة")</span>
+            <span>@Html.T("Order", "الطلب")</span>
+            <span>@Html.T("Customer", "العميل")</span>
+            <span>@Html.T("Date", "التاريخ")</span>
+            <span>@Html.T("Total", "الإجمالي")</span>
+            <span>@Html.T("Payment", "الدفع")</span>
+            <span></span>
+        </div>
+
+        @if (Model.Invoices.Count == 0)
+        {
+            <div class="ad-empty">@Html.T("No invoices found.", "مفيش فواتير.")</div>
+        }
+
+        @foreach (var inv in Model.Invoices)
+        {
+            <div class="ad-tr">
+                <span class="ad-bold">#@inv.InvoiceNumber</span>
+                <span class="ad-muted">#@inv.OrderNumber</span>
+                <span class="ad-cust">
+                    <strong>@inv.DeliveryName</strong>
+                    <small dir="ltr">@inv.DeliveryPhone</small>
+                </span>
+                <span class="ad-muted" style="font-size: 12px;">@Html.Date(inv.OrderDate, "dd MMM yyyy · hh:mm tt")</span>
+                <span class="ad-bold">@Html.Money(inv.Total)</span>
+                <span>
+                    @if (inv.PaymentStatus == "None")
+                    {
+                        <span class="ad-status ad-status--Cancelled">@Html.Status("Cancelled")</span>
+                    }
+                    else
+                    {
+                        <span class="ad-status ad-pay-pill--@inv.PaymentStatus">@Html.Payment(inv.PaymentStatus)</span>
+                    }
+                </span>
+                <span class="ad-end">
+                    <a class="ad-invoice-btn" asp-controller="Orders" asp-action="Details" asp-route-id="@inv.Id">
+                        <span class="ad-ico ad-ico--14 ad-ico--eye"></span>
+                        @Html.T("View", "عرض")
+                    </a>
+                </span>
+            </div>
+        }
+    </div>
+
+    <div class="ad-table-foot">
+        <span>@Html.T("Showing", "عرض") @Model.Invoices.Count @Html.T("of", "من") @Model.FilteredCount @Html.T("invoices", "فاتورة")</span>
+        <partial name="_AdminPager" model="pager" />
+    </div>
+</div>

@@ -1,0 +1,28 @@
+## Visual Studio / .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+*.rsuser
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ll]og/
+*.log
+TestResults/
+
+## Rider / VS Code
+.idea/
+.vscode/
+
+## Secrets (admin seed data lives in User Secrets, never in the repo)
+secrets.json
+appsettings.*.local.json
+*.env
+
+## OS
+Thumbs.db
+.DS_Store

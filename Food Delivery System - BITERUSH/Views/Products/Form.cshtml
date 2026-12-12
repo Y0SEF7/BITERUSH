@@ -1,0 +1,181 @@
+@model ProductFormDto
+@{
+    // Same page for "Add product" and "Edit product"
+    bool isEdit = Model.Id != null;
+    ViewData["Title"] = isEdit ? Html.T("Edit product", "تعديل منتج") : Html.T("Add product", "إضافة منتج");
+    Layout = "_AdminLayout";
+
+    var categories = (List<CategoryDto>)ViewBag.Categories;
+    string action = isEdit ? "Edit" : "Create";
+}
+
+<!-- ===== Title ===== -->
+<div class="ad-top">
+    <div>
+        <p class="ad-top__small font-playfair">@Html.T("Products", "المنتجات") / @(isEdit ? Html.T("Edit", "تعديل") : Html.T("Add", "إضافة"))</p>
+        <h1 class="ad-top__title font-anton">@(isEdit ? Html.T("EDIT PRODUCT", "تعديل المنتج") : Html.T("ADD NEW PRODUCT", "إضافة منتج جديد"))</h1>
+    </div>
+    <div class="ad-top__actions">
+        <a class="ad-btn ad-btn--outline" asp-action="Index">@Html.T("Cancel", "إلغاء")</a>
+        <button type="submit" form="product-form" class="ad-btn ad-btn--yellow">
+            <span class="ad-ico ad-ico--18 ad-ico--check"></span>
+            @Html.T("Save product", "حفظ المنتج")
+        </button>
+    </div>
+</div>
+
+<div class="ad-grid-2" style="margin-top: 0;">
+
+    <!-- ===== Left: the form ===== -->
+    <form class="ad-card ad-stack ad-stack--18" id="product-form" asp-action="@action" asp-route-id="@Model.Id"
+          method="post" enctype="multipart/form-data">
+        <input type="hidden" asp-for="ImagePath" />
+
+        <h2 class="ad-card__title font-anton">@Html.T("PRODUCT DETAILS", "بيانات المنتج")</h2>
+
+        <div asp-validation-summary="ModelOnly" class="ad-alert"></div>
+
+        <div class="ad-row-2">
+            <div class="ad-field">
+                <label asp-for="NameEn">@Html.T("Name (English)", "الاسم (إنجليزي)")</label>
+                <div class="ad-input"><input asp-for="NameEn" placeholder="Sunrise Chicken" data-preview="name" dir="ltr" /></div>
+                <span asp-validation-for="NameEn"></span>
+            </div>
+            <div class="ad-field">
+                <label asp-for="NameAr">@Html.T("Name (Arabic)", "الاسم (عربي)")</label>
+                <div class="ad-input"><input asp-for="NameAr" placeholder="صن رايز تشيكن" dir="rtl" /></div>
+                <span asp-validation-for="NameAr"></span>
+            </div>
+        </div>
+
+        <div class="ad-row-2">
+            <div class="ad-field">
+                <label asp-for="CategoryId">@Html.T("Category", "القسم")</label>
+                <div class="ad-input">
+                    <span class="ad-ico ad-ico--18 ad-ico--layers"></span>
+                    <select asp-for="CategoryId">
+                        <option value="0">@Html.T("Choose a category", "اختار القسم")</option>
+                        @foreach (var category in categories)
+                        {
+                            <option value="@category.Id">@Html.Name(category.NameEn, category.NameAr)</option>
+                        }
+                    </select>
+                    <span class="ad-ico ad-ico--18 ad-ico--chev"></span>
+                </div>
+                <span asp-validation-for="CategoryId"></span>
+            </div>
+            <div class="ad-field">
+                <label asp-for="Price">@Html.T("Price", "السعر")</label>
+                <div class="ad-input">
+                    <span class="ad-ico ad-ico--18 ad-ico--cash"></span>
+                    <input asp-for="Price" type="number" step="0.01" min="0" placeholder="199" data-preview="price"
+                           value="@(Model.Price > 0 ? Model.Price.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" />
+                    <span class="ad-input__suffix">@Html.T("EGP", "ج.م")</span>
+                </div>
+                <span asp-validation-for="Price"></span>
+            </div>
+        </div>
+
+        <div class="ad-row-2">
+            <div class="ad-field">
+                <label asp-for="DescriptionEn">@Html.T("Description (English)", "الوصف (إنجليزي)")</label>
+                <div class="ad-input ad-input--area">
+                    <span class="ad-ico ad-ico--18 ad-ico--note"></span>
+                    <textarea asp-for="DescriptionEn" placeholder="Grilled chicken, avocado, fried egg & lettuce on a toasted brioche bun." data-preview="desc" dir="ltr"></textarea>
+                </div>
+                <span asp-validation-for="DescriptionEn"></span>
+            </div>
+            <div class="ad-field">
+                <label asp-for="DescriptionAr">@Html.T("Description (Arabic)", "الوصف (عربي)")</label>
+                <div class="ad-input ad-input--area">
+                    <span class="ad-ico ad-ico--18 ad-ico--note"></span>
+                    <textarea asp-for="DescriptionAr" placeholder="فراخ مشوية، أفوكادو، بيضة وخس على عيش بريوش محمّص." dir="rtl"></textarea>
+                </div>
+                <span asp-validation-for="DescriptionAr"></span>
+            </div>
+        </div>
+
+        <div class="ad-field">
+            <label for="image">@Html.T("Product image", "صورة المنتج")</label>
+            <label class="ad-upload" id="upload-box" for="image">
+                <span class="ad-upload__icon"><span class="ad-ico ad-ico--26 ad-ico--img"></span></span>
+                <p id="upload-text">@Html.T("Drag & drop image or", "اسحب الصورة هنا أو") <b>@Html.T("browse", "اختار من الجهاز")</b></p>
+                <small>@Html.T("PNG or JPG · up to 2 MB", "PNG أو JPG · لحد 2 ميجا")@(isEdit ? Html.T(" · leave empty to keep the current picture", " · سيبها فاضية عشان الصورة الحالية تفضل") : "")</small>
+            </label>
+            <input type="file" id="image" name="image" accept=".png,.jpg,.jpeg" hidden />
+            <span asp-validation-for="ImagePath"></span>
+        </div>
+
+        <div class="ad-option">
+            <div>
+                <strong>@Html.T("Available for ordering", "متاح للطلب")</strong>
+                <small>@Html.T("Customers can see and order this item", "العملاء يقدروا يشوفوه ويطلبوه")</small>
+            </div>
+            <input asp-for="IsAvailable" type="checkbox" class="ad-switch" />
+        </div>
+    </form>
+
+    <!-- ===== Right: live preview ===== -->
+    <div class="ad-preview-col">
+        <span class="ad-live">@Html.T("LIVE PREVIEW", "معاينة مباشرة")</span>
+
+        <div class="ad-preview">
+            <div class="ad-preview__img">
+                <img id="preview-img" src="@(Model.ImagePath ?? "/images/no-image.svg")" alt="" />
+            </div>
+            <h3 class="ad-preview__name font-anton" id="preview-name">@(string.IsNullOrEmpty(Model.NameEn) ? Html.T("Product name", "اسم المنتج") : Model.NameEn)</h3>
+            <p class="ad-preview__desc" id="preview-desc">@(string.IsNullOrEmpty(Model.DescriptionEn) ? Html.T("Product description", "وصف المنتج") : Model.DescriptionEn)</p>
+            <div class="ad-preview__row">
+                <div>
+                    <small>@Html.T("Price", "السعر")</small>
+                    <span class="font-anton"><span id="preview-price">@(Model.Price > 0 ? Model.Price.ToString("0.##") : "0")</span> @Html.T("EGP", "ج.م")</span>
+                </div>
+                <span class="ad-preview__add"><span class="ad-ico ad-ico--18 ad-ico--plus"></span>@Html.T("Add to cart", "أضف للسلة")</span>
+            </div>
+        </div>
+
+        <div class="ad-tip">
+            <span class="ad-ico ad-ico--bulb"></span>
+            <p>@Html.T("This is exactly how the product will appear to customers on the menu page.", "ده بالظبط شكل المنتج اللي هيظهر للعملاء في صفحة المنيو.")</p>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // ----- Live preview: copy what the admin types into the card on the right -----
+        function bindPreview(inputName, previewId, emptyText) {
+            var input = document.querySelector('[data-preview="' + inputName + '"]');
+            var preview = document.getElementById(previewId);
+            input.addEventListener("input", function () {
+                preview.textContent = input.value.trim() === "" ? emptyText : input.value;
+            });
+        }
+        bindPreview("name", "preview-name", "@Html.T("Product name", "اسم المنتج")");
+        bindPreview("desc", "preview-desc", "@Html.T("Product description", "وصف المنتج")");
+        bindPreview("price", "preview-price", "0");
+
+        // ----- Picture: browse or drag & drop, then show it in the preview -----
+        var fileInput = document.getElementById("image");
+        var box = document.getElementById("upload-box");
+
+        function showPicture() {
+            var file = fileInput.files[0];
+            if (!file) return;
+            document.getElementById("preview-img").src = URL.createObjectURL(file);
+            document.getElementById("upload-text").textContent = file.name;
+        }
+
+        fileInput.addEventListener("change", showPicture);
+
+        box.addEventListener("dragover", function (e) { e.preventDefault(); box.classList.add("drag"); });
+        box.addEventListener("dragleave", function () { box.classList.remove("drag"); });
+        box.addEventListener("drop", function (e) {
+            e.preventDefault();
+            box.classList.remove("drag");
+            fileInput.files = e.dataTransfer.files;
+            showPicture();
+        });
+    </script>
+}

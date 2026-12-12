@@ -1,0 +1,165 @@
+@model MenuViewModel
+@{
+    ViewData["Title"] = Html.T("Menu", "المنيو");
+    ViewData["BodyClass"] = "br-dark";
+    ViewData["FullWidth"] = true;
+    ViewData["HideFooter"] = true;
+
+    bool isCustomer = User.IsInRole(Roles.Customer);
+    bool isLoggedIn = User.Identity!.IsAuthenticated;
+
+    // After a cart button we come back to the same page (same filter / search)
+    string returnUrl = Context.Request.Path + Context.Request.QueryString;
+
+    // The first product is the best seller (when the list is sorted by "Most popular")
+    bool popularOrder = string.IsNullOrEmpty(Model.Sort) || Model.Sort == "popular";
+}
+
+<div class="br-page">
+
+    <!-- ===== Banner: title + search ===== -->
+    <section class="br-menu-banner">
+        <div class="br-menu-banner__text">
+            <p class="br-menu-banner__small font-playfair">@Html.T("Hungry? pick your favourite", "جعان؟ اختار اللي نفسك فيه")</p>
+            <h1 class="br-menu-banner__title font-anton">@Html.T("OUR MENU", "المنيو بتاعنا")</h1>
+        </div>
+
+        <form class="br-menu-search" asp-action="Index" method="get">
+            @if (Model.SelectedCategoryId != null)
+            {
+                <input type="hidden" name="categoryId" value="@Model.SelectedCategoryId" />
+            }
+            <span class="br-ico br-ico--20 br-ico--search"></span>
+            <input type="text" name="search" value="@Model.Search" placeholder="@Html.T("Search burgers, wings, pizza…", "دوّر على برجر، وينجز، بيتزا…")" />
+            <button type="submit" aria-label="@Html.T("Search", "بحث")"><span class="br-ico br-ico--sliders"></span></button>
+        </form>
+
+        <img class="br-menu-banner__tile" src="~/images/home/fries.png" alt="" />
+        <div class="br-menu-banner__checker"></div>
+    </section>
+
+    <!-- ===== Categories + sort ===== -->
+    <div class="br-menu-bar">
+        <div class="br-pills">
+            <a class="br-pill @(Model.SelectedCategoryId == null ? "active" : "")"
+               asp-action="Index" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort">@Html.T("All", "الكل")</a>
+
+            @foreach (var category in Model.Categories)
+            {
+                <a class="br-pill @(Model.SelectedCategoryId == category.Id ? "active" : "")"
+                   asp-action="Index" asp-route-categoryId="@category.Id" asp-route-search="@Model.Search" asp-route-sort="@Model.Sort">@Html.Name(category.NameEn, category.NameAr)</a>
+            }
+        </div>
+
+        <form class="br-menu-sort" asp-action="Index" method="get">
+            <input type="hidden" name="categoryId" value="@Model.SelectedCategoryId" />
+            <input type="hidden" name="search" value="@Model.Search" />
+            <span>@Model.Products.Count @Html.T("items · Sort by:", "أصناف · ترتيب حسب:")</span>
+            <select name="sort" onchange="this.form.submit()">
+                <option value="popular" selected="@popularOrder">@Html.T("Most popular", "الأكثر طلبًا")</option>
+                <option value="price-low" selected="@(Model.Sort == "price-low")">@Html.T("Price: low to high", "السعر: من الأقل")</option>
+                <option value="price-high" selected="@(Model.Sort == "price-high")">@Html.T("Price: high to low", "السعر: من الأعلى")</option>
+            </select>
+        </form>
+    </div>
+
+    <!-- ===== Products ===== -->
+    @if (Model.Products.Count == 0)
+    {
+        <div class="br-empty">@Html.T("No meals found.", "مفيش أصناف.")</div>
+    }
+    else
+    {
+        <div class="br-menu-grid">
+            @for (int i = 0; i < Model.Products.Count; i++)
+            {
+                var product = Model.Products[i];
+                int inCart = Model.CartQuantities.GetValueOrDefault(product.Id);
+                bool isBestSeller = i == 0 && popularOrder && product.Sold > 0;
+
+                <div class="br-card br-card--menu @(product.IsAvailable ? "" : "br-card--off")">
+                    <div class="br-card__img">
+                        <img src="@(string.IsNullOrEmpty(product.ImagePath) ? "/images/no-image.svg" : product.ImagePath)" alt="@product.NameEn" />
+
+                        <span class="br-card__badge">@(isBestSeller ? Html.T("Best Seller", "الأكثر مبيعًا") : Html.Name(product.CategoryNameEn, product.CategoryNameAr))</span>
+
+                        @if (!product.IsAvailable)
+                        {
+                            <div class="br-card__overlay"><span>@Html.T("Currently unavailable", "غير متاح حاليًا")</span></div>
+                        }
+                    </div>
+
+                    <h3 class="br-card__name font-anton" title="@Html.Name(product.NameEn, product.NameAr)">@Html.Name(product.NameEn, product.NameAr)</h3>
+                    <p class="br-card__desc">@Html.Name(product.DescriptionEn ?? "", product.DescriptionAr)</p>
+
+                    <div class="br-card__row">
+                        <div>
+                            <span class="br-card__label">@Html.T("Price", "السعر")</span>
+                            <span class="br-card__price font-anton">@Html.Money(product.Price)</span>
+                        </div>
+
+                        @if (!product.IsAvailable)
+                        {
+                            <span class="br-card__unavailable">@Html.T("UNAVAILABLE", "غير متاح")</span>
+                        }
+                        else if (isCustomer && inCart > 0)
+                        {
+                            <!-- Already in the cart: - 2 + -->
+                            <div class="br-stepper">
+                                <form class="br-inline-form js-keep-scroll" asp-controller="Cart" asp-action="Change" method="post">
+                                    <input type="hidden" name="productId" value="@product.Id" />
+                                    <input type="hidden" name="change" value="-1" />
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button type="submit" aria-label="@Html.T("Less", "أقل")"><span class="br-ico br-ico--16 br-ico--minus"></span></button>
+                                </form>
+                                <span>@inCart</span>
+                                <form class="br-inline-form js-keep-scroll" asp-controller="Cart" asp-action="Change" method="post">
+                                    <input type="hidden" name="productId" value="@product.Id" />
+                                    <input type="hidden" name="change" value="1" />
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button type="submit" class="br-stepper__plus" aria-label="@Html.T("More", "أكتر")"><span class="br-ico br-ico--16 br-ico--plus"></span></button>
+                                </form>
+                            </div>
+                        }
+                        else if (isCustomer)
+                        {
+                            <form class="br-inline-form js-keep-scroll" asp-controller="Cart" asp-action="Add" method="post">
+                                <input type="hidden" name="productId" value="@product.Id" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <button type="submit" class="br-add-btn">
+                                    <span class="br-ico br-ico--plus"></span>
+                                    @Html.T("Add to cart", "أضف للسلة")
+                                </button>
+                            </form>
+                        }
+                        else if (!isLoggedIn)
+                        {
+                            <!-- Not logged in -> Login first, then back to the Menu -->
+                            <a class="br-add-btn" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@returnUrl">
+                                <span class="br-ico br-ico--plus"></span>
+                                @Html.T("Add to cart", "أضف للسلة")
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- ===== Cart bar (when the cart is not empty) ===== -->
+    @if (Model.Cart != null && Model.Cart.Count > 0)
+    {
+        <div class="br-cart-bar">
+            <div class="br-cart-bar__info">
+                <span class="br-ico br-ico--22 br-ico--cart"></span>
+                <span>@Model.Cart.Count @Html.T("items in your cart", "منتجات في السلة")</span>
+                <span class="br-cart-bar__dot">·</span>
+                <span class="font-anton">@Html.Money(Model.Cart.Subtotal)</span>
+            </div>
+            <a class="br-btn br-btn--dark" asp-controller="Cart" asp-action="Index">
+                @Html.T("View cart", "اعرض السلة")
+                <span class="br-ico br-ico--arrow br-flip"></span>
+            </a>
+        </div>
+    }
+</div>

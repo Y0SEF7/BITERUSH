@@ -1,0 +1,146 @@
+@model CategoriesPageViewModel
+@{
+    ViewData["Title"] = Html.T("Categories", "الأقسام");
+    Layout = "_AdminLayout";
+
+    bool isEdit = Model.Form.Id != null;
+}
+
+<!-- ===== Title ===== -->
+<div class="ad-top">
+    <div>
+        <p class="ad-top__small font-playfair">@Html.T("Organize your menu", "تنظيم المنيو")</p>
+        <h1 class="ad-top__title font-anton">@Html.T("CATEGORIES", "الأقسام")</h1>
+    </div>
+    <div class="ad-top__actions">
+        <form class="ad-search" asp-action="Index" method="get">
+            <span class="ad-ico ad-ico--18 ad-ico--search"></span>
+            <input type="text" name="search" value="@Model.Search" placeholder="@Html.T("Search categories…", "دوّر على قسم…")" />
+        </form>
+        <a class="ad-btn ad-btn--yellow" asp-action="Index" asp-fragment="category-form">
+            <span class="ad-ico ad-ico--18 ad-ico--plus"></span>
+            @Html.T("Add category", "إضافة قسم")
+        </a>
+    </div>
+</div>
+
+<div class="ad-grid-2" style="margin-top: 0;">
+
+    <!-- ===== Left: categories table ===== -->
+    <div class="ad-card">
+        <div class="ad-card__head">
+            <h2 class="ad-card__title font-anton">@Html.T("ALL CATEGORIES", "كل الأقسام")</h2>
+            <span class="ad-badge-navy">@Model.Categories.Count @Html.T("categories", "أقسام")</span>
+        </div>
+
+        <div class="ad-table" style="--cols: 36px minmax(0,1fr) 150px 90px 90px;">
+            <div class="ad-tr ad-tr--head">
+                <span>#</span><span>@Html.T("Name (English)", "الاسم (إنجليزي)")</span><span>@Html.T("Name (Arabic)", "الاسم (عربي)")</span>
+                <span class="ad-center">@Html.T("Products", "المنتجات")</span><span class="ad-end">@Html.T("Actions", "إجراءات")</span>
+            </div>
+
+            @if (Model.Categories.Count == 0)
+            {
+                <div class="ad-empty">@Html.T("No categories yet. Add the first one.", "مفيش أقسام لسه. ضيف أول قسم.")</div>
+            }
+
+            @for (int i = 0; i < Model.Categories.Count; i++)
+            {
+                var category = Model.Categories[i];
+                bool marked = category.Id == Model.ToDelete?.Id || category.Id == Model.Form.Id;
+
+                <div class="ad-tr ad-tr--tall @(marked ? "ad-tr--marked" : "")">
+                    <span class="ad-muted" style="font-size: 14px; font-weight: 700;">@(i + 1)</span>
+                    <span class="ad-cell-product" style="gap: 12px;">
+                        <span class="ad-thumb ad-thumb--44">
+                            <img src="@(category.ImagePath ?? "/images/no-image.svg")" alt="" />
+                        </span>
+                        <strong>@category.NameEn</strong>
+                    </span>
+                    <span class="ad-ar" dir="rtl">@category.NameAr</span>
+                    <span class="ad-center"><span class="ad-count">@category.ProductCount</span></span>
+                    <span class="ad-actions ad-end">
+                        <a class="ad-icon-btn" asp-action="Index" asp-route-editId="@category.Id" asp-fragment="category-form" aria-label="@Html.T("Edit", "تعديل")">
+                            <span class="ad-ico ad-ico--16 ad-ico--pen"></span>
+                        </a>
+                        <a class="ad-icon-btn ad-icon-btn--red" asp-action="Index" asp-route-deleteId="@category.Id" aria-label="@Html.T("Delete", "مسح")">
+                            <span class="ad-ico ad-ico--16 ad-ico--trash"></span>
+                        </a>
+                    </span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- ===== Right: add / edit form + delete box ===== -->
+    <div class="ad-stack" style="gap: 20px;">
+
+        <form class="ad-card" id="category-form" asp-action="Save" method="post">
+            <input type="hidden" asp-for="Form.Id" />
+
+            <h2 class="ad-form-title font-anton">
+                <span class="ad-form-title__icon"><span class="ad-ico ad-ico--@(isEdit ? "pen" : "plus")"></span></span>
+                @(isEdit ? Html.T("EDIT CATEGORY", "تعديل القسم") : Html.T("ADD NEW CATEGORY", "إضافة قسم جديد"))
+            </h2>
+
+            <div class="ad-stack">
+                <div asp-validation-summary="ModelOnly" class="ad-alert"></div>
+
+                <div class="ad-field">
+                    <label asp-for="Form.NameEn">@Html.T("Category name (English)", "اسم القسم (إنجليزي)")</label>
+                    <div class="ad-input">
+                        <input asp-for="Form.NameEn" placeholder="Desserts" dir="ltr" />
+                    </div>
+                    <span asp-validation-for="Form.NameEn"></span>
+                </div>
+
+                <div class="ad-field">
+                    <label asp-for="Form.NameAr">@Html.T("Category name (Arabic)", "اسم القسم (عربي)")</label>
+                    <div class="ad-input">
+                        <input asp-for="Form.NameAr" placeholder="حلويات" dir="rtl" />
+                    </div>
+                    <span asp-validation-for="Form.NameAr"></span>
+                </div>
+
+                <div class="ad-btn-row">
+                    <a class="ad-btn ad-btn--outline ad-btn--flex" asp-action="Index">@Html.T("Cancel", "إلغاء")</a>
+                    <button type="submit" class="ad-btn ad-btn--yellow ad-btn--flex">
+                        <span class="ad-ico ad-ico--18 ad-ico--check"></span>
+                        @Html.T("Save", "حفظ")
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        @if (Model.ToDelete != null)
+        {
+            <div class="ad-card ad-delete-card">
+                <h2 class="ad-form-title font-anton" style="font-size: 22px; margin-bottom: 12px;">
+                    <span class="ad-form-title__icon ad-form-title__icon--red"><span class="ad-ico ad-ico--alert"></span></span>
+                    @Html.T("DELETE “" + Model.ToDelete.NameEn.ToUpper() + "”?", "حذف قسم \"" + Model.ToDelete.NameAr + "\"؟")
+                </h2>
+
+                @if (Model.ToDelete.ProductCount > 0)
+                {
+                    <p>@Html.T("This category has " + Model.ToDelete.ProductCount + (Model.ToDelete.ProductCount == 1 ? " product. Move it to another category or delete it first." : " products. Move them to another category or delete them first."), "القسم ده فيه " + Model.ToDelete.ProductCount + " منتج. انقلهم لقسم تاني أو امسحهم الأول.")</p>
+                }
+                else
+                {
+                    <p>@Html.T("This category is empty, so it can be deleted safely.", "القسم ده فاضي، تقدر تمسحه.")</p>
+                }
+
+                <form class="ad-btn-row" asp-action="Delete" asp-route-id="@Model.ToDelete.Id" method="post">
+                    <a class="ad-btn ad-btn--outline ad-btn--flex" asp-action="Index">@Html.T("Keep", "رجوع")</a>
+                    <button type="submit" class="ad-btn ad-btn--red ad-btn--flex">
+                        <span class="ad-ico ad-ico--18 ad-ico--trash"></span>
+                        @Html.T("Delete", "حذف")
+                    </button>
+                </form>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

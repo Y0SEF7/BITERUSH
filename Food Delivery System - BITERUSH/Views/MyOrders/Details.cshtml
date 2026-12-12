@@ -1,0 +1,124 @@
+@model OrderDto
+@{
+    ViewData["Title"] = "#" + Model.OrderNumber;
+    ViewData["BodyClass"] = "br-dark";
+    ViewData["FullWidth"] = true;
+    ViewData["HideFooter"] = true;
+
+    string firstName = (User.Identity!.Name ?? "").Split(' ')[0];
+    bool cancelled = Model.Status == "Cancelled";
+
+    // The big title changes with the order status
+    string title = Model.Status switch
+    {
+        "OutForDelivery" => Html.T("ON THE<br>WAY!", "طلبك<br>في الطريق!"),
+        "Delivered" => Html.T("ORDER<br>DELIVERED!", "الطلب<br>وصل!"),
+        "Cancelled" => Html.T("ORDER<br>CANCELLED", "الطلب<br>اتلغى"),
+        _ => Html.T("ORDER<br>PLACED!", "الطلب<br>اتسجل!")
+    };
+
+    string text = Model.Status switch
+    {
+        "Pending" => Html.T($"Your order #{Model.OrderNumber} was received. Please have {Html.Money(Model.Total)} ready in cash for the rider.",
+                            $"طلبك #{Model.OrderNumber} وصلنا. جهّز {Html.Money(Model.Total)} كاش للطيار."),
+        "Preparing" => Html.T($"Your order #{Model.OrderNumber} is being prepared. Please have {Html.Money(Model.Total)} ready in cash for the rider.",
+                              $"طلبك #{Model.OrderNumber} بيتحضر دلوقتي. جهّز {Html.Money(Model.Total)} كاش للطيار."),
+        "OutForDelivery" => Html.T($"Your order #{Model.OrderNumber} is on the way. Please have {Html.Money(Model.Total)} ready in cash for the rider.",
+                                   $"طلبك #{Model.OrderNumber} في الطريق. جهّز {Html.Money(Model.Total)} كاش للطيار."),
+        "Delivered" => Html.T($"Your order #{Model.OrderNumber} was delivered and paid. Enjoy your meal!",
+                              $"طلبك #{Model.OrderNumber} اتوصل واتدفع. بالهنا والشفا!"),
+        _ => Html.T($"Your order #{Model.OrderNumber} was cancelled. Nothing to pay.",
+                    $"طلبك #{Model.OrderNumber} اتلغى. مفيش حاجة تدفعها.")
+    };
+
+    // Tracker steps: icon, title, small text
+    var steps = new[]
+    {
+        new { Icon = "check", Title = Html.T("Order placed", "الطلب اتسجل"), Sub = Html.Date(Model.OrderDate, "hh:mm tt") },
+        new { Icon = "pkg", Title = Html.T("Preparing your meal", "بنحضّر أكلك"), Sub = Html.T("In the kitchen now", "في المطبخ دلوقتي") },
+        new { Icon = "truck", Title = Html.T("Out for delivery", "في الطريق"), Sub = Html.T("Rider on the way", "الطيار جاي لك") },
+        new { Icon = "home", Title = Html.T("Delivered & paid", "وصل واتدفع"), Sub = Html.T("Cash collected on delivery", "الفلوس اتدفعت عند الاستلام") }
+    };
+}
+
+<div class="br-page">
+    <div class="br-confirm">
+
+        <!-- ===== Left: thank you + status ===== -->
+        <div class="br-confirm__left">
+            <span class="br-confirm__check"><span class="br-ico br-ico--44 br-ico--@(cancelled ? "alert" : "check")"></span></span>
+
+            <p class="br-confirm__hello font-playfair">@Html.T("Thank you, " + firstName + "!", "شكرًا يا " + firstName + "!")</p>
+            <h1 class="br-confirm__title font-anton">@Html.Raw(title)</h1>
+            <p class="br-confirm__text">@text</p>
+
+            <div class="br-status-sum br-glass">
+                <div class="br-status-sum__col">
+                    <span class="br-label">@Html.T("Order status", "حالة الطلب")</span>
+                    <span class="br-pill-white c-@Model.Status">@Html.Status(Model.Status)</span>
+                </div>
+                <span class="br-status-sum__line"></span>
+                <div class="br-status-sum__col">
+                    <span class="br-label">@Html.T("Payment status", "حالة الدفع")</span>
+                    <span class="br-pill-white c-@Model.PaymentStatus">
+                        @Html.Payment(Model.PaymentStatus)@(Model.PaymentStatus == "None" ? "" : " · " + Html.T("Cash on delivery", "الدفع عند الاستلام"))
+                    </span>
+                </div>
+            </div>
+
+            <div class="br-tracker br-glass">
+                @for (int i = 0; i < steps.Length; i++)
+                {
+                    // A cancelled order: show "Order placed" then a red "Cancelled" step
+                    if (cancelled && i > 0)
+                    {
+                        <div class="br-tracker__step br-tracker__step--cancel">
+                            <span class="br-tracker__icon"><span class="br-ico br-ico--20 br-ico--alert"></span></span>
+                            <div>
+                                <strong>@Html.T("Order cancelled", "الطلب اتلغى")</strong>
+                                <small>@Html.T("This order will not be delivered", "الطلب ده مش هيتوصل")</small>
+                            </div>
+                        </div>
+                        break;
+                    }
+
+                    <div class="br-tracker__step br-tracker__step--@OrderSteps.State(Model.Status, i)">
+                        <span class="br-tracker__icon"><span class="br-ico br-ico--20 br-ico--@steps[i].Icon"></span></span>
+                        <div>
+                            <strong>@steps[i].Title</strong>
+                            <small>@steps[i].Sub</small>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="br-btn-row">
+                <a class="br-btn br-btn--yellow" asp-controller="Menu" asp-action="Index">
+                    <span class="br-ico br-ico--arrowL br-flip"></span>
+                    @Html.T("Back to menu", "ارجع للمنيو")
+                </a>
+                <a class="br-btn br-btn--ghost" asp-action="Index">@Html.T("My orders", "طلباتي")</a>
+            </div>
+        </div>
+
+        <!-- ===== Right: invoice ===== -->
+        <div>
+            <div class="br-invoice-wrap">
+                <span class="br-invoice-clip"></span>
+                <partial name="_Invoice" model="Model" />
+            </div>
+
+            <div class="br-btn-row mt-4">
+                <button type="button" class="br-btn br-btn--white" onclick="window.print()">
+                    <span class="br-ico br-ico--print"></span>
+                    @Html.T("Print invoice", "اطبع الفاتورة")
+                </button>
+                <!-- "Save as PDF" is in the browser's print window -->
+                <button type="button" class="br-btn br-btn--ghost" onclick="window.print()">
+                    <span class="br-ico br-ico--dl"></span>
+                    @Html.T("Download PDF", "نزّل PDF")
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

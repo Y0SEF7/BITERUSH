@@ -1,0 +1,35 @@
+@model int
+@{
+    // 1 Cart - 2 Delivery details - 3 Confirmation.  Model = the current step.
+    string[] names =
+    {
+        Html.T("Cart", "السلة"),
+        Html.T("Delivery details", "بيانات التوصيل"),
+        Html.T("Confirmation", "التأكيد")
+    };
+}
+<div class="br-steps">
+    @for (int i = 1; i <= 3; i++)
+    {
+        string state = i < Model ? "br-step--done" : i == Model ? "br-step--current" : "";
+
+        if (i > 1)
+        {
+            <span class="br-steps__line @(i <= Model ? "br-steps__line--done" : "")"></span>
+        }
+
+        <div class="br-step @state">
+            <span class="br-step__num">
+                @if (i < Model)
+                {
+                    <span class="br-ico br-ico--16 br-ico--check"></span>
+                }
+                else
+                {
+                    @i
+                }
+            </span>
+            <span>@names[i - 1]</span>
+        </div>
+    }
+</div>

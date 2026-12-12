@@ -1,0 +1,157 @@
+@model MyOrdersViewModel
+@{
+    ViewData["Title"] = Html.T("My Orders", "طلباتي");
+    ViewData["BodyClass"] = "br-dark";
+    ViewData["FullWidth"] = true;
+    ViewData["HideFooter"] = true;
+
+    var filters = new[]
+    {
+        new { Key = "all", Name = Html.T("All", "الكل"), Count = Model.AllCount },
+        new { Key = "active", Name = Html.T("Active", "الحالية"), Count = Model.ActiveCount },
+        new { Key = "completed", Name = Html.T("Completed", "المكتملة"), Count = Model.CompletedCount },
+        new { Key = "cancelled", Name = Html.T("Cancelled", "الملغية"), Count = Model.CancelledCount }
+    };
+
+    var stepNames = new[]
+    {
+        new { Icon = "check", Name = Html.T("Placed", "اتسجل") },
+        new { Icon = "pkg", Name = Html.T("Preparing", "بيتحضر") },
+        new { Icon = "truck", Name = Html.T("Out for delivery", "في الطريق") },
+        new { Icon = "home", Name = Html.T("Delivered", "وصل") }
+    };
+
+    var active = Model.ActiveOrder;
+}
+
+<div class="br-page">
+
+    <!-- ===== Title + filters ===== -->
+    <div class="br-page-head">
+        <div>
+            <p class="br-page-head__small font-playfair">@Html.T("Your food history", "تاريخ طلباتك")</p>
+            <h1 class="br-page-head__title font-anton">@Html.T("MY ORDERS", "طلباتي")</h1>
+        </div>
+
+        <div class="br-filter-pills">
+            @foreach (var f in filters)
+            {
+                <a class="br-filter-pill @(Model.Filter == f.Key ? "active" : "")" asp-action="Index" asp-route-filter="@f.Key">
+                    @f.Name <small>@f.Count</small>
+                </a>
+            }
+        </div>
+    </div>
+
+    <!-- ===== The order that is still on the way ===== -->
+    @if (active != null)
+    {
+        <section class="br-active-order">
+            <div class="br-active-order__left">
+                <span class="br-badge br-badge--yellow">@Html.T("Active order", "طلب حالي")</span>
+                <span class="br-active-order__num font-anton">#@active.OrderNumber</span>
+                <span class="br-active-order__meta">
+                    @(active.OrderDate.Date == DateTime.Today ? Html.T("Today", "النهارده") : Html.Date(active.OrderDate, "dd MMM"))
+                    · @Html.Date(active.OrderDate, "hh:mm tt") · @active.ItemsCount @Html.T("items", "منتجات")
+                </span>
+            </div>
+
+            <div class="br-mini-tracker">
+                @for (int i = 0; i < stepNames.Length; i++)
+                {
+                    if (i > 0)
+                    {
+                        <span class="br-mini-tracker__line @(i <= OrderSteps.Current(active.Status) ? "br-mini-tracker__line--done" : "")"></span>
+                    }
+                    <div class="br-mini-tracker__step br-mini-tracker__step--@OrderSteps.State(active.Status, i)">
+                        <span class="br-tracker__icon"><span class="br-ico br-ico--20 br-ico--@stepNames[i].Icon"></span></span>
+                        @stepNames[i].Name
+                    </div>
+                }
+            </div>
+
+            <div class="br-active-order__right">
+                <div class="br-active-order__pay">
+                    <small>@Html.T("Pay on delivery", "الدفع عند الاستلام")</small>
+                    <span class="font-anton">@Html.Money(active.Total)</span>
+                    <span class="br-pill-white c-Unpaid">@Html.Payment("Unpaid")</span>
+                </div>
+                <a class="br-btn br-btn--yellow br-btn--sm" asp-action="Details" asp-route-id="@active.Id">
+                    <span class="br-ico br-ico--eye"></span>
+                    @Html.T("View details", "التفاصيل")
+                </a>
+            </div>
+        </section>
+    }
+
+    <!-- ===== All orders ===== -->
+    <section class="br-white-card br-history">
+        <div class="br-history__head">
+            <h2 class="font-anton">@Html.T("ORDER HISTORY", "سجل الطلبات")</h2>
+            <span><span class="br-ico br-ico--16 br-ico--cash"></span>@Html.T("All orders paid in cash on delivery", "كل الطلبات بتتدفع كاش عند الاستلام")</span>
+        </div>
+
+        @if (Model.Orders.Count == 0)
+        {
+            <div class="ad-empty">
+                @Html.T("No orders yet.", "مفيش طلبات لسه.")
+                <a class="br-link-blue" asp-controller="Menu" asp-action="Index">@Html.T("Order something tasty", "اطلب حاجة حلوة")</a>
+            </div>
+        }
+        else
+        {
+            <div class="ad-table" style="--cols: 150px 170px minmax(0, 1fr) 130px 160px 110px 128px;">
+                <div class="ad-tr ad-tr--head">
+                    <span>@Html.T("Order number", "رقم الطلب")</span>
+                    <span>@Html.T("Order date", "التاريخ")</span>
+                    <span>@Html.T("Items", "الأصناف")</span>
+                    <span>@Html.T("Total price", "الإجمالي")</span>
+                    <span>@Html.T("Order status", "حالة الطلب")</span>
+                    <span>@Html.T("Payment", "الدفع")</span>
+                    <span></span>
+                </div>
+
+                @foreach (var order in Model.Orders)
+                {
+                    // e.g. "Double Trouble, Crispy Fries +1"  or  "Double Trouble × 2"
+                    var names = order.Items.Select(i => Html.Name(i.NameEn, i.NameAr)).ToList();
+                    string itemsText = order.Items.Count == 1
+                        ? names[0] + (order.Items[0].Quantity > 1 ? " × " + order.Items[0].Quantity : "")
+                        : string.Join(Html.T(", ", "، "), names.Take(2)) + (names.Count > 2 ? " +" + (names.Count - 2) : "");
+
+                    <div class="ad-tr ad-tr--tall @(order.IsActive ? "ad-tr--marked" : "")">
+                        <span class="ad-bold">#@order.OrderNumber</span>
+                        <span class="ad-muted" style="font-size: 14px;">@Html.Date(order.OrderDate)</span>
+                        <span class="br-order-items">
+                            <span class="br-thumbs">
+                                @foreach (var item in order.Items.Take(3))
+                                {
+                                    <img src="@(string.IsNullOrEmpty(item.ImagePath) ? "/images/no-image.svg" : item.ImagePath)" alt="" />
+                                }
+                            </span>
+                            <span title="@itemsText">@itemsText</span>
+                        </span>
+                        <span class="ad-bold" style="font-size: 15px;">@Html.Money(order.Total)</span>
+                        <span><span class="ad-status ad-status--@order.Status">@Html.Status(order.Status)</span></span>
+                        <span>
+                            @if (order.PaymentStatus == "None")
+                            {
+                                <span class="ad-muted ad-bold">—</span>
+                            }
+                            else
+                            {
+                                <span class="ad-status ad-pay-pill--@order.PaymentStatus">@Html.Payment(order.PaymentStatus)</span>
+                            }
+                        </span>
+                        <span class="ad-end">
+                            <a class="br-outline-pill" asp-action="Details" asp-route-id="@order.Id">
+                                <span class="br-ico br-ico--16 br-ico--eye"></span>
+                                @Html.T("View details", "التفاصيل")
+                            </a>
+                        </span>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+</div>

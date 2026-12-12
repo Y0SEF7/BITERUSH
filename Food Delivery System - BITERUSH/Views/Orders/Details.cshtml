@@ -1,0 +1,149 @@
+@model OrderDto
+@{
+    ViewData["Title"] = "#" + Model.OrderNumber;
+    ViewData["AdminInvoice"] = true;       // the invoice partial uses the admin style
+    Layout = "_AdminLayout";
+
+    bool finished = Model.Status == "Delivered" || Model.Status == "Cancelled";
+
+    // The steps before the current one are shown as done (orange check)
+    int current = OrderSteps.Current(Model.Status);
+    string[] steps = { "Pending", "Preparing", "OutForDelivery" };
+}
+
+<!-- ===== Title ===== -->
+<div class="ad-top">
+    <div>
+        <p class="ad-top__small font-playfair">
+            <a class="text-decoration-none" style="color: inherit;" asp-action="Index">@Html.T("Orders", "الطلبات")</a> / @Html.T("Details", "التفاصيل")
+        </p>
+        <h1 class="ad-top__title font-anton">@Html.T("ORDER", "طلب") #@Model.OrderNumber</h1>
+    </div>
+    <div class="ad-top__actions">
+        <span class="ad-status ad-status--@Model.Status">@Html.Status(Model.Status)</span>
+        <button type="button" class="ad-btn ad-btn--outline" onclick="window.print()">
+            <span class="ad-ico ad-ico--18 ad-ico--print"></span>
+            @Html.T("Print invoice", "اطبع الفاتورة")
+        </button>
+    </div>
+</div>
+
+<div class="ad-details">
+
+    <!-- ===== Invoice ===== -->
+    <partial name="_Invoice" model="Model" />
+
+    <div class="ad-right-col">
+
+        <!-- ===== Update status ===== -->
+        <form class="ad-card ad-status-card" asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post">
+            <h2 class="ad-card__title font-anton">@Html.T("UPDATE STATUS", "تحديث الحالة")</h2>
+
+            @for (int i = 0; i < steps.Length; i++)
+            {
+                bool done = !finished && i < current;
+                <label class="ad-radio-row @(done ? "ad-radio-row--done" : "")">
+                    <input type="radio" name="status" value="@steps[i]" checked="@(Model.Status == steps[i])" disabled="@finished" />
+                    @Html.Status(steps[i])
+                </label>
+            }
+
+            <hr class="br-divider" />
+
+            <label class="ad-radio-row ad-radio-row--red">
+                <input type="radio" name="status" value="Cancelled" checked="@(Model.Status == "Cancelled")" disabled="@finished" />
+                @Html.T("Cancelled (cancel order)", "ملغي (إلغاء الطلب)")
+            </label>
+
+            <div class="ad-hint">
+                <span class="ad-ico ad-ico--16 ad-ico--check"></span>
+                @if (finished)
+                {
+                    @Html.T("This order is finished, its status can't be changed.", "الطلب ده خلص، مينفعش تغيّر حالته.")
+                }
+                else
+                {
+                    @Html.T("Delivered is set only by “Mark delivered & paid”", "\"تم التوصيل\" بيتحدد بزرار \"تم التوصيل والدفع\" بس")
+                }
+            </div>
+
+            @if (!finished)
+            {
+                <button type="submit" class="ad-btn ad-btn--blue ad-btn--block">@Html.T("Update status", "حدّث الحالة")</button>
+            }
+        </form>
+
+        <!-- ===== Payment ===== -->
+        <div class="ad-card ad-pay-card">
+            <div class="ad-card__head mb-0">
+                <h2 class="ad-card__title font-anton">@Html.T("PAYMENT", "الدفع")</h2>
+                @if (Model.PaymentStatus == "Paid")
+                {
+                    <span class="br-badge br-badge--green">@Html.Payment("Paid")</span>
+                }
+                else if (Model.PaymentStatus == "Unpaid")
+                {
+                    <span class="br-badge br-badge--orange">@Html.Payment("Unpaid")</span>
+                }
+                else
+                {
+                    <span class="br-badge br-badge--grey">@Html.Status("Cancelled")</span>
+                }
+            </div>
+
+            <div class="ad-pay-card__row">
+                <span class="ad-pay-card__icon"><span class="ad-ico ad-ico--cash"></span></span>
+                <div>
+                    <strong>@Html.T("Cash on Delivery", "الدفع عند الاستلام")</strong>
+                    <small>
+                        @if (Model.DeliveredAt != null)
+                        {
+                            @(Html.T("Collected on ", "اتحصّل يوم ") + Html.Date(Model.DeliveredAt.Value))
+                        }
+                        else
+                        {
+                            @Html.T("Collect from customer at the door", "حصّلها من العميل على الباب")
+                        }
+                    </small>
+                </div>
+                <span class="font-anton">@Html.Money(Model.Total)</span>
+            </div>
+
+            @if (!finished)
+            {
+                <form asp-action="MarkDelivered" asp-route-id="@Model.Id" method="post" class="m-0"
+                      onsubmit="return confirm('@Html.T("Did the customer pay? Mark this order as delivered & paid?", "العميل دفع؟ تأكد إن الطلب اتوصل واتدفع؟")');">
+                    <button type="submit" class="ad-btn ad-btn--green ad-btn--block">
+                        <span class="ad-ico ad-ico--18 ad-ico--check"></span>
+                        @Html.T("Mark delivered & paid", "تم التوصيل والدفع")
+                    </button>
+                </form>
+            }
+        </div>
+
+        <!-- ===== Customer ===== -->
+        <div class="ad-card ad-info-card">
+            <h2 class="ad-card__title font-anton">@Html.T("CUSTOMER", "العميل")</h2>
+
+            <div class="ad-info-row">
+                <span class="ad-info-row__icon"><span class="ad-ico ad-ico--16 ad-ico--user"></span></span>
+                @Model.DeliveryName
+            </div>
+            <div class="ad-info-row">
+                <span class="ad-info-row__icon"><span class="ad-ico ad-ico--16 ad-ico--phone"></span></span>
+                <span dir="ltr">@Model.DeliveryPhone</span>
+            </div>
+            <div class="ad-info-row">
+                <span class="ad-info-row__icon"><span class="ad-ico ad-ico--16 ad-ico--pin"></span></span>
+                @Model.Street, @Model.Area@(string.IsNullOrEmpty(Model.BuildingDetails) ? "" : " — " + Model.BuildingDetails)
+            </div>
+            @if (!string.IsNullOrEmpty(Model.Notes))
+            {
+                <div class="ad-info-row">
+                    <span class="ad-info-row__icon"><span class="ad-ico ad-ico--16 ad-ico--note"></span></span>
+                    “@Model.Notes”
+                </div>
+            }
+        </div>
+    </div>
+</div>

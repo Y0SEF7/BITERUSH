@@ -1,0 +1,143 @@
+@model CartDto
+@{
+    ViewData["Title"] = Html.T("Your cart", "السلة");
+    ViewData["BodyClass"] = "br-dark";
+    ViewData["FullWidth"] = true;
+    ViewData["HideFooter"] = true;
+}
+
+<div class="br-page">
+
+    <!-- ===== Title + steps ===== -->
+    <div class="br-page-head">
+        <div>
+            <p class="br-page-head__small font-playfair">@Html.T("Almost there!", "قربنا نخلص!")</p>
+            <h1 class="br-page-head__title font-anton">
+                @Html.T("YOUR CART", "سلة المشتريات")
+                <span class="br-count-pill">@Model.Count @Html.T("items", "منتجات")</span>
+            </h1>
+        </div>
+        <partial name="_CheckoutSteps" model="1" />
+    </div>
+
+    <div class="br-two-col">
+
+        <!-- ===== Items ===== -->
+        <div class="br-white-card br-cart-list">
+            @if (Model.Items.Count == 0)
+            {
+                <div class="br-cart-empty">
+                    <span class="font-anton">@Html.T("YOUR CART IS EMPTY", "السلة فاضية")</span>
+                    <p class="m-0">@Html.T("Add some tasty meals from the menu.", "ضيف شوية أكل حلو من المنيو.")</p>
+                    <a class="br-btn br-btn--yellow" asp-controller="Menu" asp-action="Index">@Html.T("Browse the menu", "افتح المنيو")</a>
+                </div>
+            }
+            else
+            {
+                @foreach (var item in Model.Items)
+                {
+                    <div class="br-cart-item">
+                        <div class="br-cart-item__img">
+                            <img src="@(string.IsNullOrEmpty(item.ImagePath) ? "/images/no-image.svg" : item.ImagePath)" alt="" />
+                        </div>
+
+                        <div class="br-cart-item__info">
+                            <h3 class="br-cart-item__name font-anton">@Html.Name(item.NameEn, item.NameAr)</h3>
+                            <p class="br-cart-item__desc">@Html.Name(item.DescriptionEn ?? "", item.DescriptionAr)</p>
+                            @if (item.IsAvailable)
+                            {
+                                <span class="br-cart-item__unit">@Html.T("Unit price:", "سعر الواحدة:") @Html.Money(item.UnitPrice)</span>
+                            }
+                            else
+                            {
+                                <span class="br-cart-item__off">@Html.T("Not available now - please remove it", "مش متاح دلوقتي - شيله من السلة")</span>
+                            }
+                        </div>
+
+                        <!-- - 2 + -->
+                        <div class="br-stepper br-stepper--light">
+                            <form class="br-inline-form js-keep-scroll" asp-action="Change" method="post">
+                                <input type="hidden" name="productId" value="@item.ProductId" />
+                                <input type="hidden" name="change" value="-1" />
+                                <input type="hidden" name="returnUrl" value="/Cart" />
+                                <button type="submit" aria-label="@Html.T("Less", "أقل")"><span class="br-ico br-ico--16 br-ico--minus"></span></button>
+                            </form>
+                            <span>@item.Quantity</span>
+                            <form class="br-inline-form js-keep-scroll" asp-action="Change" method="post">
+                                <input type="hidden" name="productId" value="@item.ProductId" />
+                                <input type="hidden" name="change" value="1" />
+                                <input type="hidden" name="returnUrl" value="/Cart" />
+                                <button type="submit" class="br-stepper__plus" aria-label="@Html.T("More", "أكتر")"><span class="br-ico br-ico--16 br-ico--plus"></span></button>
+                            </form>
+                        </div>
+
+                        <span class="br-cart-item__total font-anton">@Html.Money(item.LineTotal)</span>
+
+                        <form class="br-inline-form" asp-action="Remove" method="post">
+                            <input type="hidden" name="productId" value="@item.ProductId" />
+                            <button type="submit" class="br-round-red" aria-label="@Html.T("Remove", "شيل")"><span class="br-ico br-ico--trash"></span></button>
+                        </form>
+                    </div>
+                }
+
+                <div class="br-cart-foot">
+                    <a class="br-link-blue" asp-controller="Menu" asp-action="Index">
+                        <span class="br-ico br-ico--arrowL br-flip"></span>
+                        @Html.T("Continue shopping", "كمّل تسوق")
+                    </a>
+
+                    <form class="br-inline-form" asp-action="Clear" method="post"
+                          onsubmit="return confirm('@Html.T("Remove everything from your cart?", "تشيل كل حاجة من السلة؟")');">
+                        <button type="submit" class="br-link-red">
+                            <span class="br-ico br-ico--16 br-ico--trash"></span>
+                            @Html.T("Clear cart", "فضّي السلة")
+                        </button>
+                    </form>
+                </div>
+            }
+        </div>
+
+        <!-- ===== Order summary ===== -->
+        <aside class="br-summary">
+            <h2 class="br-summary__title font-anton">@Html.T("ORDER SUMMARY", "ملخص الطلب")</h2>
+
+            <div class="br-summary__row">
+                <span>@Html.T("Subtotal", "المجموع") (@Model.Count @Html.T("items", "منتجات"))</span>
+                <span>@Html.Money(Model.Subtotal)</span>
+            </div>
+            <div class="br-summary__row">
+                <span>@Html.T("Delivery fee", "رسوم التوصيل")</span>
+                <span>@Html.Money(Model.DeliveryFee)</span>
+            </div>
+
+            <hr />
+
+            <div class="br-summary__total">
+                <strong>@Html.T("Total", "الإجمالي")</strong>
+                <span class="font-anton">@Html.Money(Model.Total)</span>
+            </div>
+
+            <div class="br-summary__box">
+                <span class="br-summary__box-icon"><span class="br-ico br-ico--20 br-ico--cash"></span></span>
+                <span>
+                    <strong>@Html.T("Cash on Delivery only", "الدفع عند الاستلام بس")</strong>
+                    <small>@Html.T("Pay the delivery rider when your order arrives.", "ادفع للطيار لما طلبك يوصل.")</small>
+                </span>
+            </div>
+
+            @if (Model.Items.Count > 0)
+            {
+                <a class="br-btn br-btn--yellow br-btn--block" asp-action="Checkout">
+                    @Html.T("Proceed to checkout", "كمّل الطلب")
+                    <span class="br-ico br-ico--arrow br-flip"></span>
+                </a>
+            }
+            else
+            {
+                <button type="button" class="br-btn br-btn--yellow br-btn--block" disabled>@Html.T("Proceed to checkout", "كمّل الطلب")</button>
+            }
+
+            <div class="br-summary__checker"></div>
+        </aside>
+    </div>
+</div>

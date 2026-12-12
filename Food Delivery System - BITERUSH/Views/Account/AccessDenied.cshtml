@@ -1,0 +1,21 @@
+@{
+    ViewData["Title"] = Html.T("Access denied", "مش مسموح");
+    ViewData["BodyClass"] = "br-dark";
+    ViewData["FullWidth"] = true;
+    ViewData["HideFooter"] = true;
+}
+
+<div class="br-page">
+    <div class="br-page-head">
+        <div>
+            <p class="br-page-head__small font-playfair">@Html.T("Oops!", "معلش!")</p>
+            <h1 class="br-page-head__title font-anton">@Html.T("ACCESS DENIED", "مش مسموح")</h1>
+        </div>
+    </div>
+
+    <p class="br-confirm__text mb-4">@Html.T("You don't have permission to open this page.", "مش مسموح لك تفتح الصفحة دي.")</p>
+    <a class="br-btn br-btn--yellow" asp-controller="Home" asp-action="Index">
+        <span class="br-ico br-ico--arrowL br-flip"></span>
+        @Html.T("Back to home", "ارجع للرئيسية")
+    </a>
+</div>

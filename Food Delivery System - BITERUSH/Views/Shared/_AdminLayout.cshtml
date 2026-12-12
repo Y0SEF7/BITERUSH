@@ -1,0 +1,87 @@
+@using System.Security.Claims
+@{
+    // Admin pages: blue sidebar on the left + page content on the right (like Figma)
+    string controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    int pendingOrders = ViewData["PendingOrders"] as int? ?? 0;
+
+    string name = User.Identity?.Name ?? "Admin";
+    string email = User.FindFirstValue(ClaimTypes.Email) ?? "";
+    var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    string initials = string.Concat(parts.Take(2).Select(p => char.ToUpper(p[0])));
+    bool ar = Html.IsArabic();
+}
+<!DOCTYPE html>
+<html lang="@(ar ? "ar" : "en")" dir="@(ar ? "rtl" : "ltr")">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - BiteRush Admin</title>
+
+    <partial name="_Head" />
+</head>
+<body class="ad-body">
+
+    <!-- ===== Sidebar ===== -->
+    <aside class="ad-sidebar">
+        <a class="br-logo" asp-controller="Home" asp-action="Index">
+            <img src="~/images/home/logo-mark.svg" width="34" height="34" alt="" />
+            <span>@Html.T("BITERUSH", "بايت راش")</span>
+        </a>
+        <span class="ad-sidebar__tag">@Html.T("Admin panel", "لوحة الأدمن")</span>
+        <div class="ad-sidebar__space"></div>
+
+        <a class="ad-nav @(controller == "Dashboard" ? "active" : "")" asp-controller="Dashboard" asp-action="Index">
+            <span class="ad-ico ad-ico--grid"></span><span>@Html.T("Dashboard", "لوحة التحكم")</span>
+        </a>
+        <a class="ad-nav @(controller == "Products" ? "active" : "")" asp-controller="Products" asp-action="Index">
+            <span class="ad-ico ad-ico--pkg"></span><span>@Html.T("Products", "المنتجات")</span>
+        </a>
+        <a class="ad-nav @(controller == "Categories" ? "active" : "")" asp-controller="Categories" asp-action="Index">
+            <span class="ad-ico ad-ico--layers"></span><span>@Html.T("Categories", "الأقسام")</span>
+        </a>
+        <a class="ad-nav @(controller == "Orders" ? "active" : "")" asp-controller="Orders" asp-action="Index">
+            <span class="ad-ico ad-ico--bag"></span><span>@Html.T("Orders", "الطلبات")</span>
+            @if (pendingOrders > 0)
+            {
+                <span class="ad-nav__badge">@pendingOrders</span>
+            }
+        </a>
+        <a class="ad-nav @(controller == "Invoices" ? "active" : "")" asp-controller="Invoices" asp-action="Index">
+            <span class="ad-ico ad-ico--receipt"></span><span>@Html.T("Invoices", "الفواتير")</span>
+        </a>
+        <a class="ad-nav @(controller == "Customers" ? "active" : "")" asp-controller="Customers" asp-action="Index">
+            <span class="ad-ico ad-ico--users"></span><span>@Html.T("Customers", "العملاء")</span>
+        </a>
+
+        <div class="ad-sidebar__grow"></div>
+
+        <partial name="_LangSwitch" model="@("")" />
+
+        <div class="ad-user">
+            <span class="br-avatar">@initials</span>
+            <span class="ad-user__info">
+                <strong>@name</strong>
+                <small>@email</small>
+            </span>
+        </div>
+
+        <form asp-controller="Account" asp-action="Logout" method="post" class="w-100 m-0">
+            <button type="submit" class="ad-logout">
+                <span class="ad-ico ad-ico--logout br-flip"></span>
+                @Html.T("Logout", "خروج")
+            </button>
+        </form>
+    </aside>
+
+    <!-- ===== Page ===== -->
+    <main class="ad-main">
+        @RenderBody()
+    </main>
+
+    <partial name="_Messages" />
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

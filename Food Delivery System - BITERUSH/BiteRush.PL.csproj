@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Food_Delivery_System___BITERUSH</RootNamespace>
+    <UserSecretsId>d73f7081-1a94-4803-a0d0-d58150d9da1c</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.34">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BiteRush.BLL\BiteRush.BLL.csproj" />
+    <ProjectReference Include="..\BiteRush.DAL\BiteRush.DAL.csproj" />
+  </ItemGroup>
+
+</Project>

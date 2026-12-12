@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="BiteRush.BLL/BiteRush.BLL.csproj" />
+  <Project Path="BiteRush.DAL/BiteRush.DAL.csproj" />
+  <Project Path="Food Delivery System - BITERUSH/BiteRush.PL.csproj" />
+</Solution>

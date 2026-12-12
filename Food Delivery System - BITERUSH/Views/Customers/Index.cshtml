@@ -1,0 +1,88 @@
+@model CustomersPageViewModel
+@{
+    ViewData["Title"] = Html.T("Customers", "العملاء");
+    Layout = "_AdminLayout";
+
+    var pager = new PagerViewModel
+    {
+        Page = Model.Page,
+        TotalPages = Model.TotalPages,
+        RouteValues = new Dictionary<string, string?> { ["search"] = Model.Search }
+    };
+}
+
+<!-- ===== Title ===== -->
+<div class="ad-top">
+    <div>
+        <p class="ad-top__small font-playfair">@Html.T("People who order from BiteRush", "اللي بيطلبوا من بايت راش")</p>
+        <h1 class="ad-top__title font-anton">@Html.T("CUSTOMERS", "العملاء")</h1>
+    </div>
+    <div class="ad-top__actions">
+        <form class="ad-search ad-search--wide" asp-action="Index" method="get">
+            <span class="ad-ico ad-ico--18 ad-ico--search"></span>
+            <input type="text" name="search" value="@Model.Search" placeholder="@Html.T("Search name, email, phone…", "دوّر بالاسم أو الإيميل أو الموبايل…")" />
+        </form>
+    </div>
+</div>
+
+<!-- ===== Table ===== -->
+<div class="ad-card">
+    <div class="ad-table" style="--cols: minmax(0, 1fr) minmax(0, 1fr) 120px 80px 120px 70px;">
+        <div class="ad-tr ad-tr--head">
+            <span>@Html.T("Customer", "العميل")</span>
+            <span>@Html.T("Address", "العنوان")</span>
+            <span>@Html.T("Joined", "انضم")</span>
+            <span class="ad-center">@Html.T("Orders", "الطلبات")</span>
+            <span>@Html.T("Total spent", "إجمالي المدفوع")</span>
+            <span class="ad-end"></span>
+        </div>
+
+        @if (Model.Customers.Count == 0)
+        {
+            <div class="ad-empty">@Html.T("No customers found.", "مفيش عملاء.")</div>
+        }
+
+        @foreach (var c in Model.Customers)
+        {
+            var parts = c.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            string initials = string.Concat(parts.Take(2).Select(p => char.ToUpper(p[0])));
+
+            <div class="ad-tr">
+                <span class="ad-cell-product">
+                    <span class="br-avatar">@initials</span>
+                    <span class="ad-cust">
+                        <strong>@c.FullName</strong>
+                        <small>@c.Email · <span dir="ltr">@c.Phone</span></small>
+                    </span>
+                </span>
+                <span class="ad-muted">@c.Address</span>
+                <span class="ad-muted">@Html.Date(c.CreatedAt, "dd MMM yyyy")</span>
+                <span class="ad-center">
+                    <span class="ad-count">@c.OrdersCount</span>
+                </span>
+                <span class="ad-bold">@Html.Money(c.TotalSpent)</span>
+                <span class="ad-actions ad-end">
+                    @if (c.ActiveOrders == 0)
+                    {
+                        <!-- Soft delete: the account is hidden, its old orders stay -->
+                        <form asp-action="Delete" asp-route-id="@c.Id" method="post"
+                              onsubmit="return confirm('@Html.T("Delete this customer account?", "تمسح حساب العميل ده؟")');">
+                            <button type="submit" class="ad-icon-btn ad-icon-btn--red" aria-label="@Html.T("Delete", "مسح")">
+                                <span class="ad-ico ad-ico--16 ad-ico--trash"></span>
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="ad-status ad-status--Preparing" title="@Html.T("Has orders in progress", "عنده طلبات لسه")">@c.ActiveOrders</span>
+                    }
+                </span>
+            </div>
+        }
+    </div>
+
+    <div class="ad-table-foot">
+        <span>@Html.T("Showing", "عرض") @Model.Customers.Count @Html.T("of", "من") @Model.FilteredCount @Html.T("customers", "عميل")</span>
+        <partial name="_AdminPager" model="pager" />
+    </div>
+</div>

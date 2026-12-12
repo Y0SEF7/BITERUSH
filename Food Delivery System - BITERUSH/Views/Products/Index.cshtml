@@ -1,0 +1,140 @@
+@model ProductsPageViewModel
+@{
+    ViewData["Title"] = Html.T("Products", "المنتجات");
+    Layout = "_AdminLayout";
+
+    // After the on/off switch, come back to the same page (same filter, search and page number)
+    string returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<!-- ===== Title ===== -->
+<div class="ad-top">
+    <div>
+        <p class="ad-top__small font-playfair">@Html.T("Manage your menu", "إدارة المنيو")</p>
+        <h1 class="ad-top__title font-anton">@Html.T("PRODUCTS", "المنتجات")</h1>
+    </div>
+    <div class="ad-top__actions">
+        <form class="ad-search" asp-action="Index" method="get">
+            @if (Model.SelectedCategoryId != null)
+            {
+                <input type="hidden" name="categoryId" value="@Model.SelectedCategoryId" />
+            }
+            <span class="ad-ico ad-ico--18 ad-ico--search"></span>
+            <input type="text" name="search" value="@Model.Search" placeholder="@Html.T("Search products…", "دوّر على منتج…")" />
+        </form>
+        <a class="ad-btn ad-btn--yellow" asp-action="Create">
+            <span class="ad-ico ad-ico--18 ad-ico--plus"></span>
+            @Html.T("Add product", "إضافة منتج")
+        </a>
+    </div>
+</div>
+
+<!-- ===== Category filter ===== -->
+<div class="ad-filters">
+    <a class="ad-filter @(Model.SelectedCategoryId == null ? "active" : "")" asp-action="Index" asp-route-search="@Model.Search">
+        @Html.T("All", "الكل") <small>@Model.AllCount</small>
+    </a>
+    @foreach (var category in Model.Categories)
+    {
+        <a class="ad-filter @(Model.SelectedCategoryId == category.Id ? "active" : "")"
+           asp-action="Index" asp-route-categoryId="@category.Id" asp-route-search="@Model.Search">
+            @Html.Name(category.NameEn, category.NameAr) <small>@(Model.CountByCategory.GetValueOrDefault(category.Id))</small>
+        </a>
+    }
+</div>
+
+<!-- ===== Table ===== -->
+<div class="ad-card">
+    <div class="ad-table" style="--cols: minmax(0,1fr) 130px 110px 100px 90px;">
+        <div class="ad-tr ad-tr--head">
+            <span>@Html.T("Product", "المنتج")</span><span>@Html.T("Category", "القسم")</span><span>@Html.T("Price", "السعر")</span>
+            <span class="ad-center">@Html.T("Available", "متاح")</span><span class="ad-end">@Html.T("Actions", "إجراءات")</span>
+        </div>
+
+        @if (Model.Products.Count == 0)
+        {
+            <div class="ad-empty">@Html.T("No products found.", "مفيش منتجات.")</div>
+        }
+
+        @foreach (var product in Model.Products)
+        {
+            <div class="ad-tr">
+                <span class="ad-cell-product">
+                    <span class="ad-thumb ad-thumb--56">
+                        <img src="@(product.ImagePath ?? "/images/no-image.svg")" alt="" />
+                    </span>
+                    <span>
+                        <strong>@Html.Name(product.NameEn, product.NameAr)</strong>
+                        <small>ID: P-@product.Id</small>
+                    </span>
+                </span>
+
+                <span><span class="ad-tag">@Html.Name(product.CategoryNameEn, product.CategoryNameAr)</span></span>
+
+                <span class="ad-bold">@Html.Money(product.Price)</span>
+
+                <span class="ad-center">
+                    <form asp-action="ToggleAvailability" asp-route-id="@product.Id" method="post" class="m-0">
+                        <input type="hidden" name="isAvailable" value="@(product.IsAvailable ? "false" : "true")" />
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                        <button type="submit" class="ad-switch @(product.IsAvailable ? "on" : "")"
+                                aria-label="@(product.IsAvailable ? Html.T("Turn off", "اقفله") : Html.T("Turn on", "شغّله"))"></button>
+                    </form>
+                </span>
+
+                <span class="ad-actions ad-end">
+                    <a class="ad-icon-btn" asp-action="Edit" asp-route-id="@product.Id" aria-label="@Html.T("Edit", "تعديل")">
+                        <span class="ad-ico ad-ico--16 ad-ico--pen"></span>
+                    </a>
+                    <form asp-action="Delete" asp-route-id="@product.Id" method="post"
+                          onsubmit="return confirm('@Html.T("Delete this product?", "تمسح المنتج ده؟")');">
+                        <button type="submit" class="ad-icon-btn ad-icon-btn--red" aria-label="@Html.T("Delete", "مسح")">
+                            <span class="ad-ico ad-ico--16 ad-ico--trash"></span>
+                        </button>
+                    </form>
+                </span>
+            </div>
+        }
+    </div>
+
+    <!-- ===== Footer: count + pages ===== -->
+    <div class="ad-table-foot">
+        <span>@Html.T("Showing", "عرض") @Model.Products.Count @Html.T("of", "من") @Model.FilteredCount @Html.T("products", "منتج")</span>
+
+        <div class="ad-pager">
+            @if (Model.Page > 1)
+            {
+                <a asp-action="Index" asp-route-categoryId="@Model.SelectedCategoryId" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)" aria-label="Previous">
+                    <span class="ad-ico ad-ico--16 ad-ico--chevL"></span>
+                </a>
+            }
+            else
+            {
+                <span class="disabled"><span class="ad-ico ad-ico--16 ad-ico--chevL"></span></span>
+            }
+
+            @for (int p = 1; p <= Model.TotalPages; p++)
+            {
+                if (p == Model.Page)
+                {
+                    <span class="current">@p</span>
+                }
+                else
+                {
+                    <a asp-action="Index" asp-route-categoryId="@Model.SelectedCategoryId" asp-route-search="@Model.Search" asp-route-page="@p">@p</a>
+                }
+            }
+
+            @if (Model.Page < Model.TotalPages)
+            {
+                <a asp-action="Index" asp-route-categoryId="@Model.SelectedCategoryId" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)" aria-label="Next">
+                    <span class="ad-ico ad-ico--16 ad-ico--chevR"></span>
+                </a>
+            }
+            else
+            {
+                <span class="disabled"><span class="ad-ico ad-ico--16 ad-ico--chevR"></span></span>
+            }
+        </div>
+    </div>
+</div>

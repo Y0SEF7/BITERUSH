@@ -1,0 +1,186 @@
+@model HomeViewModel
+@{
+    ViewData["Title"] = Html.T("Home", "الرئيسية");
+    ViewData["NavOverlay"] = true;     // navbar on top of the hero
+    ViewData["BodyClass"] = "br-dark";
+    ViewData["FullWidth"] = true;
+
+    bool isCustomer = User.IsInRole(Roles.Customer);
+    bool isLoggedIn = User.Identity!.IsAuthenticated;
+
+    // After "Add to cart" we come back to the same place
+    string returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<!-- ===== Hero ===== -->
+<section class="br-hero" dir="ltr">   @* fixed Figma positions -> same layout in Arabic *@
+    <img class="br-hero__bg" src="~/images/home/hero-wide.png" alt="" />
+
+    <h1 class="br-hero__headline m-0">
+        <span>@Html.T("BITERUSH", "بايت راش")</span>
+        <span>@Html.T("DELIVERED", "توصلك لحد")</span>
+    </h1>
+    <div class="br-hero__door">@Html.T("TO YOUR DOOR", "باب البيت")</div>
+
+    <p class="br-hero__text">
+        @Html.T("Enjoy chef-crafted meals made with fresh ingredients and delivered hot to your door — order in a few taps, pay cash on delivery.", "استمتع بوجبات معمولة بإيد شيف ومكونات طازة، بتوصلك سخنة لحد الباب — اطلب في كام ضغطة وادفع كاش عند الاستلام.")
+    </p>
+
+    <!-- The 3 white pixel squares -->
+    <div class="br-hero__pixel" style="left: calc(var(--u) * 1262); top: calc(var(--u) * 128);"></div>
+    <div class="br-hero__pixel" style="left: calc(var(--u) * 1350); top: calc(var(--u) * 128);"></div>
+    <div class="br-hero__pixel" style="left: calc(var(--u) * 1306); top: calc(var(--u) * 172);"></div>
+
+    <a class="br-hero__badge" asp-controller="Menu" asp-action="Index">@Html.T("Quick", "اطلب")<br />@Html.T("Order", "بسرعة")</a>
+
+    <div class="br-hero__tags">
+        <span>@Html.T("Fresh", "طازة")</span>
+        <span>@Html.T("Tasty", "لذيذة")</span>
+        <span>@Html.T("Delicious", "شهية")</span>
+    </div>
+
+    <img class="br-hero__skater" src="~/images/home/delivery-skater.png" alt="" />
+    <img class="br-hero__dots" src="~/images/home/dotted-line.svg" alt="" />
+</section>
+
+<!-- ===== About ===== -->
+<section class="br-about" id="about">
+    <div class="br-about__inner" dir="ltr">
+        <p class="br-about__script">@Html.T("BiteRush", "بايت راش")</p>
+        <p class="br-about__text">
+            @Html.Raw(Html.T("WAS CREATED FROM A SIMPLE IDEA: TO MAKE<br />HEALTHY, DELICIOUS FOOD ACCESSIBLE TO<br />EVERYONE. WHAT STARTED AS A PASSION FOR<br />FRESH INGREDIENTS AND BALANCED NUTRITION<br />HAS GROWN INTO A TRUSTED PLACE", "اتعمل من فكرة بسيطة: إن الأكل الصحي<br />واللذيذ يبقى في إيد الكل. اللي بدأ كشغف<br />بالمكونات الطازة والأكل المتوازن<br />كبر وبقى مكان بيثق فيه الناس"))
+        </p>
+        <a class="br-about__btn" asp-controller="Menu" asp-action="Index">
+            @Html.T("More about us", "اعرف عننا أكتر")
+            <img class="br-flip" src="~/images/home/icon-arrow-right.svg" width="20" height="20" alt="" />
+        </a>
+
+        <img class="br-about__tile" src="~/images/home/wings.png" alt="" style="left: 1150px; top: 60px; width: 84px; height: 84px;" />
+        <img class="br-about__tile" src="~/images/home/fries.png" alt="" style="left: 104px; top: 330px; width: 92px; height: 92px;" />
+    </div>
+</section>
+
+<!-- ===== Best sellers ===== -->
+<section class="br-wrap" id="best-sellers">
+    <div class="br-section-head">
+        <div>
+            <p class="br-section-head__small font-playfair">@Html.T("Our customers’ favourites", "الأكلات المفضلة عند عملائنا")</p>
+            <h2 class="br-section-head__title font-anton">@Html.T("BEST SELLERS", "الأكثر مبيعاً")</h2>
+        </div>
+
+        <div class="br-pills">
+            <a class="br-pill @(Model.SelectedCategoryId == null ? "active" : "")"
+               asp-action="Index" asp-fragment="best-sellers">@Html.T("All", "الكل")</a>
+
+            @foreach (var category in Model.Categories)
+            {
+                <a class="br-pill @(Model.SelectedCategoryId == category.Id ? "active" : "")"
+                   asp-action="Index" asp-route-categoryId="@category.Id" asp-fragment="best-sellers">@Html.Name(category.NameEn, category.NameAr)</a>
+            }
+        </div>
+    </div>
+
+    @if (Model.BestSellers.Count == 0)
+    {
+        <div class="br-empty">@Html.T("No meals yet.", "مفيش أكلات لسه.")</div>
+    }
+    else
+    {
+        <div class="br-products">
+            @for (int i = 0; i < Model.BestSellers.Count; i++)
+            {
+                var product = Model.BestSellers[i];
+
+                <div class="br-card">
+                    <div class="br-card__img">
+                        <img src="@(string.IsNullOrEmpty(product.ImagePath) ? "/images/no-image.svg" : product.ImagePath)" alt="@product.NameEn" />
+
+                        @if (i == 0 && Model.SelectedCategoryId == null)
+                        {
+                            <span class="br-card__badge">@Html.T("Best Seller", "الأكثر مبيعاً")</span>
+                        }
+
+                        @if (!product.IsAvailable)
+                        {
+                            <div class="br-card__overlay"><span>@Html.T("Currently unavailable", "غير متاح حالياً")</span></div>
+                        }
+                    </div>
+
+                    <h3 class="br-card__name font-anton" title="@Html.Name(product.NameEn, product.NameAr)">@Html.Name(product.NameEn, product.NameAr)</h3>
+                    <p class="br-card__desc">@Html.Name(product.DescriptionEn ?? "", product.DescriptionAr)</p>
+
+                    <div class="br-card__row">
+                        <div>
+                            <span class="br-card__label">@Html.T("Price", "السعر")</span>
+                            <span class="br-card__price font-anton">@Html.Money(product.Price)</span>
+                        </div>
+
+                        @if (!product.IsAvailable)
+                        {
+                            <span class="br-card__unavailable">@Html.T("UNAVAILABLE", "غير متاح")</span>
+                        }
+                        else if (isCustomer)
+                        {
+                            <form class="br-inline-form js-keep-scroll" asp-controller="Cart" asp-action="Add" method="post">
+                                <input type="hidden" name="productId" value="@product.Id" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <button type="submit" class="br-card__add" aria-label="@Html.T("Add to cart", "أضف للسلة")">
+                                    <img src="~/images/home/icon-plus.svg" width="22" height="22" alt="" />
+                                </button>
+                            </form>
+                        }
+                        else if (!isLoggedIn)
+                        {
+                            <a class="br-card__add" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@returnUrl" aria-label="@Html.T("Log in to order", "سجّل دخول عشان تطلب")">
+                                <img src="~/images/home/icon-plus.svg" width="22" height="22" alt="" />
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<!-- ===== Posters ===== -->
+<section class="br-wrap">
+    <div class="br-posters" dir="ltr">
+
+        <!-- Ready to eat -->
+        <div class="br-poster br-poster--ready">
+            <img class="br-poster__bg" src="~/images/home/hero-burger.png" alt="" />
+            <div class="br-poster__ready-text">
+                <span class="font-playfair">@Html.T("Ready-to-Eat", "جاهزة للأكل")</span>
+                <span class="font-anton">@Html.T("BITERUSH", "بايت راش")<br />@Html.T("DELIVERED", "لحد عندك")</span>
+            </div>
+            <div class="br-poster__checker"></div>
+        </div>
+
+        <!-- Spicy bite -->
+        <div class="br-poster br-poster--spicy">
+            <img class="br-poster__circle" src="~/images/home/chicken-burger.png" alt="" />
+            <div class="br-poster__spicy-text">
+                <span class="font-playfair">@Html.T("The", "أقوى")</span>
+                <span class="font-anton">@Html.T("SPICY BITE", "لقمة حارة")</span>
+                <small>@Html.T("Hot, juicy and made to order", "سخنة وجوسي ومعمولة مخصوص ليك")</small>
+            </div>
+        </div>
+
+        <!-- Double trouble ticket -->
+        <div class="br-poster">
+            <img class="br-poster__bg" src="~/images/home/wings.png" alt="" />
+            <div class="br-poster__ticket">
+                <span class="font-anton">@Html.T("DOUBLE TROUBLE", "دبل تروبل")</span>
+                <p>@Html.T("A towering burger with double grilled beef, crispy bacon, melted cheddar and creamy house sauce.", "برجر عالي بقطعتين لحم مشوي، بيكون مقرمش، شيدر سايح وصوص البيت الكريمي.")</p>
+                <hr />
+                <div class="br-poster__ticket-row">
+                    <span>@Html.T("TOTAL", "الإجمالي")</span>
+                    <span class="font-anton">@Html.Money(249)</span>
+                </div>
+                <img src="~/images/home/barcode.svg" alt="" />
+            </div>
+            <div class="br-poster__clip"></div>
+        </div>
+
+    </div>
+</section>

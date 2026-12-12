@@ -1,0 +1,110 @@
+@model OrderDto
+@{
+    // The invoice paper. Used by:
+    //   customer order page  -> ViewData["AdminInvoice"] not set (barcode + stamp)
+    //   admin order details  -> ViewData["AdminInvoice"] = true (dashed top, no barcode)
+    bool admin = ViewData["AdminInvoice"] as bool? ?? false;
+    string address = Model.Street + ", " + Model.Area;
+
+    string stamp = Model.PaymentStatus switch
+    {
+        "Paid" => Html.T("Paid · Cash on delivery", "مدفوع · الدفع عند الاستلام"),
+        "Unpaid" => Html.T("Unpaid · Cash on delivery", "غير مدفوع · الدفع عند الاستلام"),
+        _ => Html.T("Cancelled", "ملغي")
+    };
+}
+<div class="br-invoice br-print @(admin ? "br-invoice--admin" : "")">
+    <div class="br-invoice__head">
+        <span class="br-logo br-logo--navy">
+            <img src="~/images/auth/logo-mark-navy.svg" width="34" height="34" alt="" />
+            <span>@Html.T("BITERUSH", "بايت راش")</span>
+        </span>
+        <div class="br-invoice__title">
+            <span class="font-anton">@Html.T("INVOICE", "فاتورة")</span>
+            <small>#@Model.InvoiceNumber</small>
+        </div>
+    </div>
+
+    <hr class="br-invoice__dash" />
+
+    <div class="br-invoice__info">
+        <div>
+            <span>@Html.T("Billed to", "العميل")</span>
+            @if (admin)
+            {
+                <p>@Model.DeliveryName · <span dir="ltr">@Model.DeliveryPhone</span></p>
+            }
+            else
+            {
+                <p>@Model.DeliveryName<br /><span dir="ltr">@Model.DeliveryPhone</span></p>
+            }
+        </div>
+        <div>
+            <span>@Html.T("Deliver to", "التوصيل إلى")</span>
+            @if (admin)
+            {
+                <p>@address</p>
+            }
+            else
+            {
+                <p>@address<br />@Model.BuildingDetails</p>
+            }
+        </div>
+        <div>
+            <span>@Html.T("Payment", "الدفع")</span>
+            <p>@Html.T("Cash on Delivery", "الدفع عند الاستلام")@(admin ? " — " + Html.Payment(Model.PaymentStatus) : "")</p>
+        </div>
+        <div>
+            <span>@Html.T("Date", "التاريخ")</span>
+            <p>@Html.Date(Model.OrderDate)</p>
+        </div>
+    </div>
+
+    <div class="br-invoice__tr br-invoice__tr--head">
+        <span>@Html.T("Item", "الصنف")</span>
+        <span>@Html.T("Qty", "الكمية")</span>
+        <span>@Html.T("Price", "السعر")</span>
+        <span>@Html.T("Total", "الإجمالي")</span>
+    </div>
+
+    @foreach (var item in Model.Items)
+    {
+        <div class="br-invoice__tr">
+            <span class="br-invoice__item">
+                <img src="@(string.IsNullOrEmpty(item.ImagePath) ? "/images/no-image.svg" : item.ImagePath)" alt="" />
+                @Html.Name(item.NameEn, item.NameAr)
+            </span>
+            <span>@item.Quantity</span>
+            <span>@Html.Money(item.UnitPrice)</span>
+            <span>@Html.Money(item.LineTotal)</span>
+        </div>
+    }
+
+    <hr class="br-invoice__dash" />
+
+    <div class="br-invoice__row">
+        <span>@Html.T("Subtotal", "المجموع")</span>
+        <span>@Html.Money(Model.Subtotal)</span>
+    </div>
+    <div class="br-invoice__row">
+        <span>@Html.T("Delivery fee", "رسوم التوصيل")</span>
+        <span>@Html.Money(Model.DeliveryFee)</span>
+    </div>
+    <div class="br-invoice__total">
+        <strong>@(Model.PaymentStatus == "Paid" ? Html.T("Total paid", "الإجمالي المدفوع") : Html.T("Total due on delivery", "المطلوب عند الاستلام"))</strong>
+        <span class="font-anton">@Html.Money(Model.Total)</span>
+    </div>
+
+    @if (!admin)
+    {
+        <div class="br-invoice__bottom">
+            <img src="~/images/home/barcode.svg" alt="" />
+            <div class="br-invoice__thanks">
+                <span class="font-playfair">@Html.T("Thank you for ordering!", "شكرًا إنك طلبت مننا!")</span>
+                <small>biterush.com</small>
+            </div>
+        </div>
+
+        <span class="br-stamp c-@Model.PaymentStatus">@stamp</span>
+    }
+</div>

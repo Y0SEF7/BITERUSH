@@ -1,0 +1,23 @@
+@* Layout for the Login and Register pages: no navbar and no footer (like Figma) *@
+@{
+    bool ar = Html.IsArabic();
+}
+<!DOCTYPE html>
+<html lang="@(ar ? "ar" : "en")" dir="@(ar ? "rtl" : "ltr")">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - BiteRush</title>
+    <partial name="_Head" />
+</head>
+<body class="br-dark">
+    @RenderBody()
+
+    <partial name="_Messages" />
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

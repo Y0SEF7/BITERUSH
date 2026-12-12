@@ -1,0 +1,151 @@
+@model DashboardDto
+@{
+    ViewData["Title"] = Html.T("Dashboard", "لوحة التحكم");
+    Layout = "_AdminLayout";
+
+    // Orders today vs yesterday (e.g. "+12% vs yesterday")
+    string todayTrend;
+    if (Model.OrdersYesterday == 0)
+        todayTrend = Model.OrdersToday == 0 ? Html.T("No orders yet", "مفيش طلبات لسه") : Html.T("First orders today", "أول طلبات النهارده");
+    else
+    {
+        int percent = (int)Math.Round((Model.OrdersToday - Model.OrdersYesterday) * 100.0 / Model.OrdersYesterday);
+        todayTrend = (percent >= 0 ? "+" : "") + percent + Html.T("% vs yesterday", "% عن امبارح");
+    }
+
+    // Chart: the highest bar is 170px
+    int maxDay = Math.Max(1, Model.Week.Max(d => d.Count));
+    int maxSold = Math.Max(1, Model.TopSellers.Count == 0 ? 1 : Model.TopSellers.Max(t => t.Sold));
+
+    // Day names under the bars (the service gives "Sat", "Sun", ...)
+    var arabicDays = new Dictionary<string, string>
+    {
+        ["Sat"] = "سبت", ["Sun"] = "حد", ["Mon"] = "اتنين", ["Tue"] = "تلات",
+        ["Wed"] = "أربع", ["Thu"] = "خميس", ["Fri"] = "جمعة"
+    };
+}
+
+<!-- ===== Title ===== -->
+<div class="ad-top">
+    <div>
+        <p class="ad-top__small font-playfair">@Html.T("Welcome back, ", "أهلاً بيك يا ")@(User.Identity?.Name ?? "Admin")</p>
+        <h1 class="ad-top__title font-anton">@Html.T("DASHBOARD", "لوحة التحكم")</h1>
+    </div>
+    <div class="ad-top__actions">
+        <form class="ad-search ad-search--wide" asp-controller="Orders" asp-action="Index" method="get">
+            <span class="ad-ico ad-ico--18 ad-ico--search"></span>
+            <input type="text" name="search" placeholder="@Html.T("Search orders, products…", "دوّر على طلب أو منتج…")" />
+        </form>
+        <a class="ad-round" asp-controller="Orders" asp-action="Index" asp-route-status="Pending" title="@Html.T("Pending orders", "الطلبات المنتظرة")"><span class="ad-ico ad-ico--bell"></span></a>
+    </div>
+</div>
+
+<!-- ===== Numbers ===== -->
+<div class="ad-stats">
+    <div class="ad-card ad-stat ad-stat--blue">
+        <div class="ad-stat__row">@Html.T("Orders today", "طلبات النهارده") <span class="ad-stat__icon"><span class="ad-ico ad-ico--bag"></span></span></div>
+        <div class="ad-stat__value font-anton">@Model.OrdersToday</div>
+        <div class="ad-stat__trend"><span class="ad-ico ad-ico--16 ad-ico--trend"></span>@todayTrend</div>
+    </div>
+
+    <div class="ad-card ad-stat">
+        <div class="ad-stat__row">@Html.T("Cash collected", "الكاش المحصّل") <span class="ad-stat__icon"><span class="ad-ico ad-ico--cash"></span></span></div>
+        <div class="ad-stat__value font-anton">@Html.Money(Model.CashThisWeek)</div>
+        <div class="ad-stat__trend"><span class="ad-ico ad-ico--16 ad-ico--trend"></span>@Html.T("Delivered this week", "اتوصل الأسبوع ده")</div>
+    </div>
+
+    <div class="ad-card ad-stat">
+        <div class="ad-stat__row">@Html.T("Pending orders", "طلبات مستنية") <span class="ad-stat__icon"><span class="ad-ico ad-ico--clock"></span></span></div>
+        <div class="ad-stat__value font-anton">@Model.PendingOrders</div>
+        <div class="ad-stat__trend"><span class="ad-ico ad-ico--16 ad-ico--trend"></span>@(Model.PendingOrders > 0 ? Html.T("Needs action", "محتاجة متابعة") : Html.T("All done", "كله تمام"))</div>
+    </div>
+
+    <div class="ad-card ad-stat">
+        <div class="ad-stat__row">@Html.T("Customers", "العملاء") <span class="ad-stat__icon"><span class="ad-ico ad-ico--users"></span></span></div>
+        <div class="ad-stat__value font-anton">@Model.Customers</div>
+        <div class="ad-stat__trend"><span class="ad-ico ad-ico--16 ad-ico--trend"></span>+@Model.NewCustomersThisWeek @Html.T("new", "جديد")</div>
+    </div>
+</div>
+
+<!-- ===== Chart + top sellers ===== -->
+<div class="ad-grid-2">
+    <div class="ad-card">
+        <div class="ad-card__head">
+            <div>
+                <h2 class="ad-card__title font-anton">@Html.T("ORDERS THIS WEEK", "طلبات الأسبوع")</h2>
+                <p class="ad-card__sub">@Model.OrdersThisWeek @Html.T("orders · cash on delivery", "طلب · دفع عند الاستلام")</p>
+            </div>
+            <span class="ad-pill-light">@Html.T("Last 7 days", "آخر 7 أيام")</span>
+        </div>
+
+        <div class="ad-bars">
+            @foreach (var day in Model.Week)
+            {
+                bool isTop = day.Count == maxDay && day.Count > 0;
+                int height = Math.Max(8, day.Count * 170 / maxDay);
+
+                <div class="ad-bar @(isTop ? "ad-bar--top" : "")">
+                    <strong>@day.Count</strong>
+                    <div class="ad-bar__fill" style="height: @(height)px;"></div>
+                    <span>@(Html.IsArabic() ? arabicDays.GetValueOrDefault(day.Day, day.Day) : day.Day)</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="ad-card ad-top-sellers">
+        <h2 class="ad-card__title font-anton">@Html.T("TOP SELLERS", "الأكثر مبيعاً")</h2>
+
+        @if (Model.TopSellers.Count == 0)
+        {
+            <p class="m-0" style="color: rgba(255,255,255,.7); font-size: 14px;">@Html.T("No orders yet.", "مفيش طلبات لسه.")</p>
+        }
+
+        @foreach (var seller in Model.TopSellers)
+        {
+            <div class="ad-seller">
+                <div class="ad-thumb">
+                    <img src="@(seller.ImagePath ?? "/images/no-image.svg")" alt="" />
+                </div>
+                <div class="ad-seller__info">
+                    <div class="ad-seller__row">@seller.Name <small>@seller.Sold @Html.T("sold", "مبيع")</small></div>
+                    <div class="ad-progress"><span style="width: @(seller.Sold * 100 / maxSold)%;"></span></div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- ===== Recent orders ===== -->
+<div class="ad-card" style="margin-top: 20px;">
+    <div class="ad-card__head">
+        <h2 class="ad-card__title font-anton">@Html.T("RECENT ORDERS", "أحدث الطلبات")</h2>
+        <a class="ad-link" asp-controller="Orders" asp-action="Index">@Html.T("View all orders", "كل الطلبات") <span class="ad-ico ad-ico--16 ad-ico--chevR br-flip"></span></a>
+    </div>
+
+    <div class="ad-table" style="--cols: 110px minmax(0,1fr) 70px 110px 150px 170px 80px 40px;">
+        <div class="ad-tr ad-tr--head">
+            <span>@Html.T("Order", "الطلب")</span><span>@Html.T("Customer", "العميل")</span><span class="ad-center">@Html.T("Items", "الأصناف")</span><span>@Html.T("Total", "الإجمالي")</span>
+            <span>@Html.T("Payment", "الدفع")</span><span>@Html.T("Status", "الحالة")</span><span>@Html.T("Time", "الوقت")</span><span></span>
+        </div>
+
+        @if (Model.RecentOrders.Count == 0)
+        {
+            <div class="ad-empty">@Html.T("No orders yet.", "مفيش طلبات لسه.")</div>
+        }
+
+        @foreach (var order in Model.RecentOrders)
+        {
+            <div class="ad-tr">
+                <span class="ad-bold">#ORD-@order.Id.ToString("0000")</span>
+                <span style="font-weight: 600;">@order.CustomerName</span>
+                <span class="ad-center">@order.Items</span>
+                <span class="ad-bold">@Html.Money(order.Total)</span>
+                <span class="ad-pay"><span class="ad-ico ad-ico--16 ad-ico--cash"></span>@Html.T("Cash", "كاش")</span>
+                <span><span class="ad-status ad-status--@order.Status">@Html.Status(order.Status)</span></span>
+                <span class="ad-muted">@Html.Date(order.OrderDate, "hh:mm tt")</span>
+                <span class="ad-end"><a class="ad-icon-btn" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id" aria-label="@Html.T("View order", "اعرض الطلب")"><span class="ad-ico ad-ico--16 ad-ico--eye"></span></a></span>
+            </div>
+        }
+    </div>
+</div>

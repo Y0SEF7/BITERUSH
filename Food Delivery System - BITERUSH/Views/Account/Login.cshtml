@@ -1,0 +1,95 @@
+@model LoginDto
+@{
+    ViewData["Title"] = Html.T("Login", "تسجيل الدخول");
+    Layout = "_AuthLayout";
+}
+
+<div class="br-auth">
+
+    <!-- ===== Left: picture panel ===== -->
+    <div class="br-auth__hero">
+        <img class="br-auth__hero-img" src="~/images/home/hero-burger.png" alt="" />
+
+        <div class="br-auth__headline">
+            <span>@Html.T("WELCOME", "أهلاً بيك")</span>
+            <span>@Html.T("BACK!", "تاني!")</span>
+            <small>@Html.T("YOUR MEAL IS WAITING", "وجبتك مستنياك")</small>
+        </div>
+
+        <div class="br-auth__badge">@Html.T("Fresh", "طازة")<br />@Html.T("& Hot", "وسخنة")</div>
+
+        <div class="br-auth__tags">
+            <span>@Html.T("Fresh", "طازة")</span>
+            <span>@Html.T("Tasty", "لذيذة")</span>
+            <span>@Html.T("Fast Delivery", "توصيل سريع")</span>
+        </div>
+
+        <div class="br-auth__checker"></div>
+    </div>
+
+    <!-- ===== Right: login form ===== -->
+    <form class="br-auth-card" asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
+
+        <div class="br-auth-card__top">
+            <a class="br-logo br-logo--navy" asp-controller="Home" asp-action="Index">
+                <img src="~/images/auth/logo-mark-navy.svg" width="34" height="34" alt="" />
+                <span>@Html.T("BITERUSH", "بايت راش")</span>
+            </a>
+            <partial name="_LangSwitch" model="@("br-lang--light")" />
+        </div>
+
+        <p class="br-auth-card__hello font-playfair">@Html.T("Good to see you", "مبسوطين إنك هنا")</p>
+        <h1 class="br-auth-card__title font-anton">@Html.Raw(Html.T("LOGIN TO YOUR<br />ACCOUNT", "سجّل دخولك<br />لحسابك"))</h1>
+        <p class="br-auth-card__desc">@Html.T("Enter your email and password to continue.", "اكتب الإيميل وكلمة السر عشان تكمل.")</p>
+
+        <div asp-validation-summary="ModelOnly"></div>
+
+        <div class="br-field">
+            <label asp-for="Email">@Html.T("Email", "الإيميل")</label>
+            <div class="br-input">
+                <span class="br-ico br-ico--mail"></span>
+                <input asp-for="Email" placeholder="ahmed@gmail.com" autocomplete="email" dir="ltr" />
+            </div>
+            <span asp-validation-for="Email"></span>
+        </div>
+
+        <div class="br-field">
+            <label asp-for="Password">@Html.T("Password", "كلمة السر")</label>
+            <div class="br-input">
+                <span class="br-ico br-ico--lock"></span>
+                <input asp-for="Password" type="password" placeholder="••••••••••" autocomplete="current-password" />
+                <button type="button" class="br-eye" data-toggle-password="Password" aria-label="@Html.T("Show password", "اظهر كلمة السر")">
+                    <span class="br-ico br-ico--eye"></span>
+                </button>
+            </div>
+            <span asp-validation-for="Password"></span>
+        </div>
+
+        <label class="br-check">
+            <input asp-for="RememberMe" type="checkbox" />
+            @Html.T("Remember me", "افتكرني")
+        </label>
+
+        <button type="submit" class="br-auth-btn br-auth-btn--dark">
+            @Html.T("Login", "تسجيل الدخول")
+            <img class="br-flip" src="~/images/auth/icon-arrow-white.svg" width="18" height="18" alt="" />
+        </button>
+
+        <div class="br-or">@Html.T("or", "أو")</div>
+
+        <p class="br-switch">@Html.T("New here?", "أول مرة؟")<a asp-action="Register">@Html.T("Create an account", "اعمل حساب جديد")</a></p>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Eye button: show / hide the password
+        document.querySelectorAll("[data-toggle-password]").forEach(function (button) {
+            button.addEventListener("click", function () {
+                var input = document.getElementById(button.dataset.togglePassword);
+                input.type = input.type === "password" ? "text" : "password";
+            });
+        });
+    </script>
+}
