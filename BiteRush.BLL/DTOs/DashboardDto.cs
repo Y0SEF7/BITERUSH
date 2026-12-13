@@ -5,7 +5,7 @@ namespace BiteRush.BLL.DTOs
     {
         public int OrdersToday { get; set; }
         public int OrdersYesterday { get; set; }
-        public decimal CashThisWeek { get; set; }          // delivered orders in the last 7 days
+        public decimal CashThisWeek { get; set; }          // orders delivered (DeliveredAt) in the last 7 days
         public int PendingOrders { get; set; }
         public int Customers { get; set; }
         public int NewCustomersThisWeek { get; set; }

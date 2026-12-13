@@ -134,14 +134,7 @@
                         <span class="ad-bold" style="font-size: 15px;">@Html.Money(order.Total)</span>
                         <span><span class="ad-status ad-status--@order.Status">@Html.Status(order.Status)</span></span>
                         <span>
-                            @if (order.PaymentStatus == "None")
-                            {
-                                <span class="ad-muted ad-bold">—</span>
-                            }
-                            else
-                            {
-                                <span class="ad-status ad-pay-pill--@order.PaymentStatus">@Html.Payment(order.PaymentStatus)</span>
-                            }
+                            <span class="ad-status ad-pay-pill--@order.PaymentStatus">@Html.Payment(order.PaymentStatus)</span>
                         </span>
                         <span class="ad-end">
                             <a class="br-outline-pill" asp-action="Details" asp-route-id="@order.Id">

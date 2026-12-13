@@ -4,9 +4,12 @@
     ViewData["AdminInvoice"] = true;       // the invoice partial uses the admin style
     Layout = "_AdminLayout";
 
-    bool finished = Model.Status == "Delivered" || Model.Status == "Cancelled";
+    bool finished = Model.NextStatuses.Count == 0;              // Delivered / Cancelled
+    bool canCancel = Model.NextStatuses.Contains("Cancelled");
+    bool canDeliver = Model.NextStatuses.Contains("Delivered");  // only after "Out for delivery"
 
-    // The steps before the current one are shown as done (orange check)
+    // The steps before the current one are shown as done (orange check).
+    // A step can be chosen only if it is the current one or the allowed next one (never back).
     int current = OrderSteps.Current(Model.Status);
     string[] steps = { "Pending", "Preparing", "OutForDelivery" };
 }
@@ -42,8 +45,9 @@
             @for (int i = 0; i < steps.Length; i++)
             {
                 bool done = !finished && i < current;
-                <label class="ad-radio-row @(done ? "ad-radio-row--done" : "")">
-                    <input type="radio" name="status" value="@steps[i]" checked="@(Model.Status == steps[i])" disabled="@finished" />
+                bool allowed = Model.Status == steps[i] || Model.NextStatuses.Contains(steps[i]);
+                <label class="ad-radio-row @(done ? "ad-radio-row--done" : "") @(allowed || done ? "" : "ad-radio-row--off")">
+                    <input type="radio" name="status" value="@steps[i]" checked="@(Model.Status == steps[i])" disabled="@(!allowed)" />
                     @Html.Status(steps[i])
                 </label>
             }
@@ -51,7 +55,7 @@
             <hr class="br-divider" />
 
             <label class="ad-radio-row ad-radio-row--red">
-                <input type="radio" name="status" value="Cancelled" checked="@(Model.Status == "Cancelled")" disabled="@finished" />
+                <input type="radio" name="status" value="Cancelled" checked="@(Model.Status == "Cancelled")" disabled="@(!canCancel)" />
                 @Html.T("Cancelled (cancel order)", "ملغي (إلغاء الطلب)")
             </label>
 
@@ -81,13 +85,9 @@
                 {
                     <span class="br-badge br-badge--green">@Html.Payment("Paid")</span>
                 }
-                else if (Model.PaymentStatus == "Unpaid")
-                {
-                    <span class="br-badge br-badge--orange">@Html.Payment("Unpaid")</span>
-                }
                 else
                 {
-                    <span class="br-badge br-badge--grey">@Html.Status("Cancelled")</span>
+                    <span class="br-badge br-badge--orange">@Html.Payment("Unpaid")</span>
                 }
             </div>
 
@@ -109,7 +109,7 @@
                 <span class="font-anton">@Html.Money(Model.Total)</span>
             </div>
 
-            @if (!finished)
+            @if (canDeliver)
             {
                 <form asp-action="MarkDelivered" asp-route-id="@Model.Id" method="post" class="m-0"
                       onsubmit="return confirm('@Html.T("Did the customer pay? Mark this order as delivered & paid?", "العميل دفع؟ تأكد إن الطلب اتوصل واتدفع؟")');">
@@ -118,6 +118,14 @@
                         @Html.T("Mark delivered & paid", "تم التوصيل والدفع")
                     </button>
                 </form>
+            }
+            else if (!finished)
+            {
+                <button type="button" class="ad-btn ad-btn--green ad-btn--block" disabled>
+                    <span class="ad-ico ad-ico--18 ad-ico--check"></span>
+                    @Html.T("Mark delivered & paid", "تم التوصيل والدفع")
+                </button>
+                <small style="color: rgba(255, 255, 255, 0.7); font-size: 12px;">@Html.T("Available when the order is out for delivery.", "بيتفعّل لما الطلب يبقى في الطريق.")</small>
             }
         </div>
 

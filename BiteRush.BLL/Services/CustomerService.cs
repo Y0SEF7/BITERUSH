@@ -7,7 +7,7 @@ namespace BiteRush.BLL.Services
     public interface ICustomerService
     {
         // ---------- Admin "Customers" page ----------
-        Task<List<CustomerDto>> GetAllAsync(string? search);
+        Task<PagedResult<CustomerDto>> GetPageAsync(string? search, int page, int pageSize);   // search + paging in SQL
 
         // ---------- Customer "My Account" page ----------
         Task<AccountDto?> GetAccountAsync(int customerId);
@@ -32,35 +32,37 @@ namespace BiteRush.BLL.Services
 
         // ================= Admin =================
 
-        public async Task<List<CustomerDto>> GetAllAsync(string? search)
+        public async Task<PagedResult<CustomerDto>> GetPageAsync(string? search, int page, int pageSize)
         {
-            var customers = await _customers.GetActiveWithOrdersAsync();
+            search = search?.Trim();
 
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                search = search.Trim();
-                customers = customers.Where(c =>
-                        c.FullName.Contains(search, StringComparison.OrdinalIgnoreCase)
-                     || c.Email.Contains(search, StringComparison.OrdinalIgnoreCase)
-                     || c.Phone.Contains(search))
-                    .ToList();
-            }
+            int total = await _customers.CountActiveAsync(search);
+            page = PagedResult<CustomerDto>.ClampPage(page, total, pageSize, out int totalPages);
 
-            return customers.Select(c => new CustomerDto
+            // Only the customers of this page are loaded (with their orders, for the numbers)
+            var customers = await _customers.GetActivePageAsync(search, (page - 1) * pageSize, pageSize);
+
+            return new PagedResult<CustomerDto>
             {
-                Id = c.CustomerId,
-                FullName = c.FullName,
-                Email = c.Email,
-                Phone = c.Phone,
-                Address = c.Street + ", " + c.Area,
-                CreatedAt = c.CreatedAt,
-                OrdersCount = c.Orders.Count,
-                ActiveOrders = c.Orders.Count(o => o.Status == OrderStatus.Pending
-                                                || o.Status == OrderStatus.Preparing
-                                                || o.Status == OrderStatus.OutForDelivery),
-                TotalSpent = c.Orders.Where(o => o.Status == OrderStatus.Delivered)
-                                     .Sum(o => o.OrderItems.Sum(oi => oi.Quantity * oi.UnitPrice) + o.DeliveryFee)
-            }).ToList();
+                Items = customers.Select(c => new CustomerDto
+                {
+                    Id = c.CustomerId,
+                    FullName = c.FullName,
+                    Email = c.Email,
+                    Phone = c.Phone,
+                    Address = c.Street + ", " + c.Area,
+                    CreatedAt = c.CreatedAt,
+                    OrdersCount = c.Orders.Count,
+                    ActiveOrders = c.Orders.Count(o => o.Status == OrderStatus.Pending
+                                                    || o.Status == OrderStatus.Preparing
+                                                    || o.Status == OrderStatus.OutForDelivery),
+                    TotalSpent = c.Orders.Where(o => o.Status == OrderStatus.Delivered)
+                                         .Sum(o => o.OrderItems.Sum(oi => oi.Quantity * oi.UnitPrice) + o.DeliveryFee)
+                }).ToList(),
+                TotalCount = total,
+                Page = page,
+                TotalPages = totalPages
+            };
         }
 
         // ================= My Account =================

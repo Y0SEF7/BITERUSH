@@ -61,7 +61,7 @@
                 <div class="br-status-sum__col">
                     <span class="br-label">@Html.T("Payment status", "حالة الدفع")</span>
                     <span class="br-pill-white c-@Model.PaymentStatus">
-                        @Html.Payment(Model.PaymentStatus)@(Model.PaymentStatus == "None" ? "" : " · " + Html.T("Cash on delivery", "الدفع عند الاستلام"))
+                        @Html.Payment(Model.PaymentStatus) · @Html.T("Cash on delivery", "الدفع عند الاستلام")
                     </span>
                 </div>
             </div>

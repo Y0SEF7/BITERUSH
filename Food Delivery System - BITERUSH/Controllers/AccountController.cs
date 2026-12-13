@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Food_Delivery_System___BITERUSH.Controllers
 {
@@ -52,17 +53,23 @@ namespace Food_Delivery_System___BITERUSH.Controllers
         // ---------- Login (admin and customer) ----------
 
         // returnUrl = the page the user tried to open before logging in
+        // tooMany   = true when the login rate limit was reached (see Program.cs)
         [HttpGet]
-        public IActionResult Login(string? returnUrl)
+        public IActionResult Login(string? returnUrl, bool tooMany = false)
         {
             if (User.Identity!.IsAuthenticated)
                 return RedirectToAction("Index", "Home");
+
+            if (tooMany)
+                ModelState.AddModelError("", "Too many login attempts. Please wait a minute and try again.");
 
             ViewData["ReturnUrl"] = returnUrl;
             return View();
         }
 
+        // Max 5 tries per minute from the same IP address ("login" policy in Program.cs)
         [HttpPost]
+        [EnableRateLimiting("login")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginDto dto, string? returnUrl)
         {

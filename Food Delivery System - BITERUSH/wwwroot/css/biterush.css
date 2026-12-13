@@ -2887,7 +2887,7 @@ a.br-avatar, a.br-avatar:hover { color: var(--br-dark); text-decoration: none; }
 .c-Preparing { color: var(--br-blue); }
 .c-OutForDelivery { color: #7c3aed; }
 .c-Delivered, .c-Paid { color: #18a058; }
-.c-Cancelled, .c-None { color: #e5484d; }
+.c-Cancelled { color: #e5484d; }
 
 /* Tracker: Order placed -> Preparing -> Out for delivery -> Delivered */
 .br-tracker {
@@ -3462,3 +3462,7 @@ a.br-avatar, a.br-avatar:hover { color: var(--br-dark); text-decoration: none; }
 [dir="rtl"] .br-auth-card__title { font-size: 52px; line-height: 1.25; }
 [dir="rtl"] .br-poster__ready-text .font-anton { font-size: calc(var(--p) * 52); line-height: 1.2; }
 [dir="rtl"] .br-poster__spicy-text .font-anton { font-size: calc(var(--p) * 66); line-height: 1.2; }
+
+/* a status that can't be chosen now (orders only move forward) */
+.ad-radio-row--off { opacity: 0.45; }
+.ad-btn:disabled { opacity: 0.5; cursor: not-allowed; }

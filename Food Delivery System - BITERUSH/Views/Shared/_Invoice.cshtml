@@ -6,12 +6,13 @@
     bool admin = ViewData["AdminInvoice"] as bool? ?? false;
     string address = Model.Street + ", " + Model.Area;
 
-    string stamp = Model.PaymentStatus switch
-    {
-        "Paid" => Html.T("Paid · Cash on delivery", "مدفوع · الدفع عند الاستلام"),
-        "Unpaid" => Html.T("Unpaid · Cash on delivery", "غير مدفوع · الدفع عند الاستلام"),
-        _ => Html.T("Cancelled", "ملغي")
-    };
+    // Payment status like the ERD: Paid (Delivered) or Unpaid (any other status, cancelled too)
+    bool cancelled = Model.Status == "Cancelled";
+    string stamp = Model.PaymentStatus == "Paid"
+        ? Html.T("Paid · Cash on delivery", "مدفوع · الدفع عند الاستلام")
+        : cancelled
+            ? Html.T("Unpaid · Order cancelled", "غير مدفوع · الطلب ملغي")
+            : Html.T("Unpaid · Cash on delivery", "غير مدفوع · الدفع عند الاستلام");
 }
 <div class="br-invoice br-print @(admin ? "br-invoice--admin" : "")">
     <div class="br-invoice__head">
@@ -91,7 +92,7 @@
         <span>@Html.Money(Model.DeliveryFee)</span>
     </div>
     <div class="br-invoice__total">
-        <strong>@(Model.PaymentStatus == "Paid" ? Html.T("Total paid", "الإجمالي المدفوع") : Html.T("Total due on delivery", "المطلوب عند الاستلام"))</strong>
+        <strong>@(Model.PaymentStatus == "Paid" ? Html.T("Total paid", "الإجمالي المدفوع") : cancelled ? Html.T("Order total (cancelled)", "إجمالي الطلب (ملغي)") : Html.T("Total due on delivery", "المطلوب عند الاستلام"))</strong>
         <span class="font-anton">@Html.Money(Model.Total)</span>
     </div>
 

@@ -1,6 +1,7 @@
 using BiteRush.BLL.DTOs;
 using BiteRush.DAL.Entities;
 using BiteRush.DAL.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace BiteRush.BLL.Services
 {
@@ -11,12 +12,13 @@ namespace BiteRush.BLL.Services
         Task<List<ProductDto>> GetBestSellersAsync(int count, int? categoryId);    // Home page
 
         // ---------- Admin pages ----------
-        Task<List<ProductDto>> GetAdminListAsync(string? search);                   // all products (available or not)
+        Task<ProductsPageDto> GetAdminPageAsync(int? categoryId, string? search, int page, int pageSize);   // search + filter + paging in SQL
         Task<ProductFormDto?> GetForEditAsync(int id);
         Task<string?> AddAsync(ProductFormDto dto);                                 // null = success, otherwise the error message
         Task<string?> UpdateAsync(ProductFormDto dto);
         Task<string?> SetAvailabilityAsync(int id, bool isAvailable);
         Task<string?> DeleteAsync(int id);
+        Task<bool> IsImageUsedAsync(string imagePath);                             // is the picture file still used by a product?
     }
 
     public class ProductService : IProductService
@@ -37,40 +39,49 @@ namespace BiteRush.BLL.Services
         // All products (unavailable ones are shown greyed out with "Currently unavailable")
         public async Task<List<ProductDto>> GetMenuAsync(int? categoryId, string? search, string? sort)
         {
-            // The best-sellers query already sorts by "most popular" and loads the sold quantity
-            var products = (await _products.GetBestSellersAsync(int.MaxValue, categoryId)).Select(ToDto).ToList();
+            var products = await _products.GetAllWithCategoryAsync(categoryId, search?.Trim());   // filter + search in SQL
+            var sold = await _products.GetSoldQuantitiesAsync();                                  // ProductId -> quantity sold
 
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                search = search.Trim();
-                products = products
-                    .Where(p => p.NameEn.Contains(search, StringComparison.OrdinalIgnoreCase)
-                             || p.NameAr.Contains(search)
-                             || p.CategoryNameEn.Contains(search, StringComparison.OrdinalIgnoreCase)
-                             || p.CategoryNameAr.Contains(search))
-                    .ToList();
-            }
+            var list = products.Select(p => ToDto(p, sold.GetValueOrDefault(p.ProductId))).ToList();
 
             if (sort == "price-low")
-                products = products.OrderBy(p => p.Price).ToList();
-            else if (sort == "price-high")
-                products = products.OrderByDescending(p => p.Price).ToList();
+                return list.OrderBy(p => p.Price).ToList();
 
-            return products;
+            if (sort == "price-high")
+                return list.OrderByDescending(p => p.Price).ToList();
+
+            // "Most popular" (default)
+            return list.OrderByDescending(p => p.Sold).ThenBy(p => p.Id).ToList();
         }
 
         public async Task<List<ProductDto>> GetBestSellersAsync(int count, int? categoryId)
         {
             var products = await _products.GetBestSellersAsync(count, categoryId);
-            return products.Select(ToDto).ToList();
+            var sold = await _products.GetSoldQuantitiesAsync();
+            return products.Select(p => ToDto(p, sold.GetValueOrDefault(p.ProductId))).ToList();
         }
 
         // ---------- Admin pages ----------
 
-        public async Task<List<ProductDto>> GetAdminListAsync(string? search)
+        public async Task<ProductsPageDto> GetAdminPageAsync(int? categoryId, string? search, int page, int pageSize)
         {
-            var products = await _products.GetAllWithCategoryAsync(null, search?.Trim(), onlyAvailable: false);
-            return products.Select(ToDto).ToList();
+            search = search?.Trim();
+
+            int total = await _products.CountAsync(categoryId, search);
+            page = PagedResult<ProductDto>.ClampPage(page, total, pageSize, out int totalPages);
+
+            var products = await _products.GetPageAsync(categoryId, search, (page - 1) * pageSize, pageSize);
+            var countByCategory = await _products.CountByCategoryAsync(search);
+
+            return new ProductsPageDto
+            {
+                Items = products.Select(p => ToDto(p, 0)).ToList(),
+                TotalCount = total,
+                Page = page,
+                TotalPages = totalPages,
+                CountByCategory = countByCategory,
+                AllCount = countByCategory.Values.Sum()
+            };
         }
 
         public async Task<ProductFormDto?> GetForEditAsync(int id)
@@ -111,8 +122,7 @@ namespace BiteRush.BLL.Services
             };
 
             await _products.AddAsync(product);
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+            return await SaveAsync("The product couldn't be saved. Please try again.");
         }
 
         public async Task<string?> UpdateAsync(ProductFormDto dto)
@@ -137,8 +147,7 @@ namespace BiteRush.BLL.Services
                 product.ImagePath = dto.ImagePath;
 
             _products.Update(product);
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+            return await SaveAsync("The product couldn't be saved. Please try again.");
         }
 
         public async Task<string?> SetAvailabilityAsync(int id, bool isAvailable)
@@ -164,12 +173,30 @@ namespace BiteRush.BLL.Services
                 return "This product is in old orders, so it can't be deleted. Turn off \"Available\" instead.";
 
             _products.Remove(product);
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+            return await SaveAsync("The product couldn't be deleted. It may be used in an order.");
         }
 
-        // Entity -> DTO
-        private static ProductDto ToDto(Product p)
+        public Task<bool> IsImageUsedAsync(string imagePath)
+        {
+            return _products.IsImageUsedAsync(imagePath);
+        }
+
+        // SaveChanges -> null, or a message if the database refused the change
+        private async Task<string?> SaveAsync(string errorMessage)
+        {
+            try
+            {
+                await _unitOfWork.SaveChangesAsync();
+                return null;
+            }
+            catch (DbUpdateException)
+            {
+                return errorMessage;
+            }
+        }
+
+        // Entity -> DTO   (sold = quantity sold, used by "Most popular")
+        private static ProductDto ToDto(Product p, int sold)
         {
             return new ProductDto
             {
@@ -184,7 +211,7 @@ namespace BiteRush.BLL.Services
                 Price = p.Price,
                 ImagePath = p.ImagePath,
                 IsAvailable = p.IsAvailable,
-                Sold = p.OrderItems.Sum(oi => oi.Quantity)       // 0 if the order items were not loaded
+                Sold = sold
             };
         }
     }

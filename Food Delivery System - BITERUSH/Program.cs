@@ -1,9 +1,15 @@
 using BiteRush.BLL;
 using BiteRush.BLL.Seeding;
+using BiteRush.BLL.Services;
 using BiteRush.DAL;
 using BiteRush.DAL.Repositories;
+using Food_Delivery_System___BITERUSH.Helpers;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Globalization;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 
 // Numbers and dates use the English format everywhere (e.g. price "199.50"),
 // so prices are read correctly even if Windows is set to Arabic
@@ -30,7 +36,47 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LoginPath = "/Account/Login";               // not logged in -> go to Login
         options.AccessDeniedPath = "/Account/AccessDenied"; // wrong role -> go to AccessDenied
         options.ExpireTimeSpan = TimeSpan.FromDays(7);
+
+        // On every request: is the account still there? (a deleted customer is logged out at once,
+        // even if he still has an old login cookie or the admin deleted him)
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            string? id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            string? role = context.Principal?.FindFirstValue(ClaimTypes.Role);
+
+            var authService = context.HttpContext.RequestServices.GetRequiredService<IAuthService>();
+
+            if (!int.TryParse(id, out int userId) || role == null || !await authService.IsAccountActiveAsync(userId, role))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     });
+
+// Login rate limit: 5 tries per minute for each IP address
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("login", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    // Too many tries -> back to the Login page with a message
+    options.OnRejected = (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.Redirect("/Account/Login?tooMany=true");
+        return ValueTask.CompletedTask;
+    };
+});
+
+// Saves / checks / deletes product pictures in wwwroot/images/products
+builder.Services.AddScoped<ProductImageStore>();
 
 var app = builder.Build();
 
@@ -60,6 +106,7 @@ app.UseRouting();
 
 app.UseAuthentication();   // who is the user?
 app.UseAuthorization();    // is he allowed to open this page?
+app.UseRateLimiter();      // login tries limit
 
 app.MapControllerRoute(
     name: "default",

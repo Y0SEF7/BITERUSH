@@ -9,7 +9,8 @@ namespace BiteRush.BLL.DTOs
         public DateTime OrderDate { get; set; }
         public DateTime? DeliveredAt { get; set; }
         public string Status { get; set; } = string.Empty;         // Pending, Preparing, OutForDelivery, Delivered, Cancelled
-        public string PaymentStatus { get; set; } = string.Empty;  // Unpaid, Paid, None (cancelled)
+        public string PaymentStatus { get; set; } = string.Empty;  // Paid (Delivered) or Unpaid (any other status)
+        public List<string> NextStatuses { get; set; } = new List<string>();   // the statuses the admin can move it to
 
         public int CustomerId { get; set; }
         public string CustomerName { get; set; } = string.Empty;

@@ -9,6 +9,7 @@ namespace BiteRush.BLL.Services
         Task<string?> RegisterAsync(RegisterDto dto);              // null = success, otherwise the error message
         Task<LoggedInUserDto?> LoginAsync(LoginDto dto);           // null = wrong email or password
         Task<string?> DeleteAccountAsync(int customerId);          // null = success, otherwise the error message
+        Task<bool> IsAccountActiveAsync(int id, string role);      // checked on every request (old login cookies)
     }
 
     public class AuthService : IAuthService
@@ -81,6 +82,18 @@ namespace BiteRush.BLL.Services
 
             // 3) Email not found
             return null;
+        }
+
+        // The admin must still exist, the customer must exist and not be deleted
+        public async Task<bool> IsAccountActiveAsync(int id, string role)
+        {
+            if (role == Roles.Admin)
+                return await _admins.GetByIdAsync(id) != null;
+
+            if (role == Roles.Customer)
+                return await _customers.IsActiveAsync(id);
+
+            return false;
         }
 
         public async Task<string?> DeleteAccountAsync(int customerId)

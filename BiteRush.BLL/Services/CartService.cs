@@ -22,12 +22,14 @@ namespace BiteRush.BLL.Services
 
         private readonly ICartRepository _cart;
         private readonly IProductRepository _products;
+        private readonly ICustomerRepository _customers;
         private readonly IUnitOfWork _unitOfWork;
 
-        public CartService(ICartRepository cart, IProductRepository products, IUnitOfWork unitOfWork)
+        public CartService(ICartRepository cart, IProductRepository products, ICustomerRepository customers, IUnitOfWork unitOfWork)
         {
             _cart = cart;
             _products = products;
+            _customers = customers;
             _unitOfWork = unitOfWork;
         }
 
@@ -72,6 +74,10 @@ namespace BiteRush.BLL.Services
 
         public async Task<string?> AddAsync(int customerId, int productId)
         {
+            // A deleted account can't use the cart
+            if (!await _customers.IsActiveAsync(customerId))
+                return "Your account is not active.";
+
             var product = await _products.GetByIdAsync(productId);
             if (product == null)
                 return "Product not found.";
@@ -103,6 +109,9 @@ namespace BiteRush.BLL.Services
 
         public async Task ChangeQuantityAsync(int customerId, int productId, int change)
         {
+            if (!await _customers.IsActiveAsync(customerId))
+                return;
+
             var item = await _cart.GetItemAsync(customerId, productId);
             if (item == null)
                 return;

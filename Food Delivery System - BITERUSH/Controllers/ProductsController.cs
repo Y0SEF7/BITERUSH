@@ -1,5 +1,6 @@
 using BiteRush.BLL.DTOs;
 using BiteRush.BLL.Services;
+using Food_Delivery_System___BITERUSH.Helpers;
 using Food_Delivery_System___BITERUSH.Models;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,17 +9,16 @@ namespace Food_Delivery_System___BITERUSH.Controllers
     public class ProductsController : AdminControllerBase
     {
         private const int PageSize = 10;
-        private const long MaxImageSize = 2 * 1024 * 1024;       // 2 MB
 
         private readonly IProductService _productService;
         private readonly ICategoryService _categoryService;
-        private readonly IWebHostEnvironment _environment;
+        private readonly ProductImageStore _images;
 
-        public ProductsController(IProductService productService, ICategoryService categoryService, IWebHostEnvironment environment)
+        public ProductsController(IProductService productService, ICategoryService categoryService, ProductImageStore images)
         {
             _productService = productService;
             _categoryService = categoryService;
-            _environment = environment;
+            _images = images;
         }
 
         // ---------- List ----------
@@ -27,23 +27,20 @@ namespace Food_Delivery_System___BITERUSH.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(int? categoryId, string? search, int page = 1)
         {
-            var all = await _productService.GetAdminListAsync(search);
-            var filtered = categoryId.HasValue ? all.Where(p => p.CategoryId == categoryId.Value).ToList() : all;
-
-            int totalPages = Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
+            // Search + filter + paging run in the database (BLL -> DAL)
+            var result = await _productService.GetAdminPageAsync(categoryId, search, page, PageSize);
 
             var model = new ProductsPageViewModel
             {
                 Categories = await _categoryService.GetAllAsync(),
-                CountByCategory = all.GroupBy(p => p.CategoryId).ToDictionary(g => g.Key, g => g.Count()),
-                AllCount = all.Count,
-                Products = filtered.Skip((page - 1) * PageSize).Take(PageSize).ToList(),
-                FilteredCount = filtered.Count,
+                CountByCategory = result.CountByCategory,
+                AllCount = result.AllCount,
+                Products = result.Items,
+                FilteredCount = result.TotalCount,
                 SelectedCategoryId = categoryId,
                 Search = search,
-                Page = page,
-                TotalPages = totalPages
+                Page = result.Page,
+                TotalPages = result.TotalPages
             };
 
             return View(model);
@@ -62,17 +59,23 @@ namespace Food_Delivery_System___BITERUSH.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(ProductFormDto dto, IFormFile? image)
         {
-            await SaveImageAsync(image, dto);
+            dto.ImagePath = null;
+            await ValidateImageAsync(image);
 
             if (ModelState.IsValid)
             {
-                string? error = await _productService.AddAsync(dto);
+                // The picture is written only now (form is valid), and removed again if saving fails
+                string? newImage = await SaveImageAsync(image);
+                dto.ImagePath = newImage;
+
+                string? error = await TrySaveAsync(() => _productService.AddAsync(dto), newImage);
                 if (error == null)
                 {
                     TempData["Success"] = "Product added.";
                     return RedirectToAction("Index");
                 }
                 ModelState.AddModelError("", error);
+                dto.ImagePath = null;
             }
 
             await LoadCategoriesAsync();
@@ -96,23 +99,34 @@ namespace Food_Delivery_System___BITERUSH.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, ProductFormDto dto, IFormFile? image)
         {
+            // The current picture comes from the database (not from the form)
+            var current = await _productService.GetForEditAsync(id);
+            if (current == null)
+                return NotFound();
+
             dto.Id = id;
-            string? oldImage = dto.ImagePath;        // the current picture (hidden input)
             dto.ImagePath = null;                    // null = keep the old picture
-            await SaveImageAsync(image, dto);
+            await ValidateImageAsync(image);
 
             if (ModelState.IsValid)
             {
-                string? error = await _productService.UpdateAsync(dto);
+                string? newImage = await SaveImageAsync(image);
+                dto.ImagePath = newImage;
+
+                string? error = await TrySaveAsync(() => _productService.UpdateAsync(dto), newImage);
                 if (error == null)
                 {
+                    // Replaced -> the old file is not needed anymore (if no other product uses it)
+                    if (newImage != null)
+                        await DeleteImageIfUnusedAsync(current.ImagePath);
+
                     TempData["Success"] = "Product updated.";
                     return RedirectToAction("Index");
                 }
                 ModelState.AddModelError("", error);
             }
 
-            dto.ImagePath ??= oldImage;
+            dto.ImagePath = current.ImagePath;
             await LoadCategoriesAsync();
             return View("Form", dto);
         }
@@ -139,12 +153,18 @@ namespace Food_Delivery_System___BITERUSH.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)
         {
+            var current = await _productService.GetForEditAsync(id);
             string? error = await _productService.DeleteAsync(id);
 
             if (error != null)
+            {
                 TempData["Error"] = error;
+            }
             else
+            {
+                await DeleteImageIfUnusedAsync(current?.ImagePath);
                 TempData["Success"] = "Product deleted.";
+            }
 
             return RedirectToAction("Index");
         }
@@ -156,35 +176,48 @@ namespace Food_Delivery_System___BITERUSH.Controllers
             ViewBag.Categories = await _categoryService.GetAllAsync();
         }
 
-        // Checks the uploaded picture and saves it in wwwroot/images/products
-        private async Task SaveImageAsync(IFormFile? image, ProductFormDto dto)
+        // Wrong picture -> error under the picture box
+        private async Task ValidateImageAsync(IFormFile? image)
         {
             if (image == null || image.Length == 0)
                 return;
 
-            string extension = Path.GetExtension(image.FileName).ToLower();
-            if (extension != ".png" && extension != ".jpg" && extension != ".jpeg")
+            string? error = await _images.ValidateAsync(image);
+            if (error != null)
+                ModelState.AddModelError("ImagePath", error);
+        }
+
+        // Writes the uploaded picture (null if no picture was chosen)
+        private async Task<string?> SaveImageAsync(IFormFile? image)
+        {
+            if (image == null || image.Length == 0)
+                return null;
+
+            return await _images.SaveAsync(image);
+        }
+
+        // Runs the save; if it fails (error message or exception) the new picture file is deleted
+        private async Task<string?> TrySaveAsync(Func<Task<string?>> save, string? newImage)
+        {
+            try
             {
-                ModelState.AddModelError("ImagePath", "The picture must be PNG or JPG.");
-                return;
-            }
+                string? error = await save();
+                if (error != null)
+                    _images.Delete(newImage);
 
-            if (image.Length > MaxImageSize)
+                return error;
+            }
+            catch
             {
-                ModelState.AddModelError("ImagePath", "The picture must be 2 MB or less.");
-                return;
+                _images.Delete(newImage);
+                throw;
             }
+        }
 
-            string folder = Path.Combine(_environment.WebRootPath, "images", "products");
-            Directory.CreateDirectory(folder);
-
-            string fileName = Guid.NewGuid().ToString("N") + extension;
-            using (var stream = new FileStream(Path.Combine(folder, fileName), FileMode.Create))
-            {
-                await image.CopyToAsync(stream);
-            }
-
-            dto.ImagePath = "/images/products/" + fileName;
+        private async Task DeleteImageIfUnusedAsync(string? imagePath)
+        {
+            if (!string.IsNullOrEmpty(imagePath) && !await _productService.IsImageUsedAsync(imagePath))
+                _images.Delete(imagePath);
         }
     }
 }

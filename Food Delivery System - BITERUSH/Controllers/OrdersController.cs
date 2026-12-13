@@ -20,23 +20,20 @@ namespace Food_Delivery_System___BITERUSH.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(string? status, string? search, int page = 1)
         {
-            var orders = await _orderService.GetAllAsync(status, search);
-
-            int totalPages = Math.Max(1, (int)Math.Ceiling(orders.Count / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
-
+            // Search + filter + paging run in the database (BLL -> DAL)
+            var result = await _orderService.GetPageAsync(status, search, page, PageSize);
             var counts = await _orderService.CountByStatusAsync();
 
             var model = new OrdersPageViewModel
             {
-                Orders = orders.Skip((page - 1) * PageSize).Take(PageSize).ToList(),
-                FilteredCount = orders.Count,
+                Orders = result.Items,
+                FilteredCount = result.TotalCount,
                 CountByStatus = counts,
                 AllCount = counts.Values.Sum(),
                 Status = status,
                 Search = search,
-                Page = page,
-                TotalPages = totalPages
+                Page = result.Page,
+                TotalPages = result.TotalPages
             };
 
             return View(model);
@@ -71,7 +68,7 @@ namespace Food_Delivery_System___BITERUSH.Controllers
             return RedirectToAction("Details", new { id });
         }
 
-        // The cash was collected -> Delivered + Paid
+        // The cash was collected -> Delivered + Paid (only after "Out for delivery")
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> MarkDelivered(int id)

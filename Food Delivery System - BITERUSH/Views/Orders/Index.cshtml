@@ -7,7 +7,6 @@
     string returnUrl = Context.Request.Path + Context.Request.QueryString;
 
     string[] statuses = { "Pending", "Preparing", "OutForDelivery", "Delivered", "Cancelled" };
-    string[] editable = { "Pending", "Preparing", "OutForDelivery", "Cancelled" };    // Delivered = "Mark delivered & paid" on the details page
 
     var pager = new PagerViewModel
     {
@@ -72,7 +71,8 @@
 
         @foreach (var order in Model.Orders)
         {
-            bool finished = order.Status == "Delivered" || order.Status == "Cancelled";
+            // Finished orders (Delivered / Cancelled) have no next status
+            bool finished = order.NextStatuses.Count == 0;
 
             <div class="ad-tr">
                 <a class="ad-bold text-decoration-none" asp-action="Details" asp-route-id="@order.Id">#@order.OrderNumber</a>
@@ -98,14 +98,15 @@
                     }
                     else
                     {
-                        <!-- Choosing a new status saves it right away -->
+                        <!-- Choosing a new status saves it right away. Only the allowed next statuses are in the list -->
                         <form class="ad-status-form" asp-action="UpdateStatus" asp-route-id="@order.Id" method="post">
                             <input type="hidden" name="returnUrl" value="@returnUrl" />
                             <label class="ad-status ad-status--select ad-status--@order.Status">
                                 <select name="status" onchange="this.form.submit()" aria-label="@Html.T("Status", "الحالة")">
-                                    @foreach (var s in editable)
+                                    <option value="@order.Status" selected>@Html.Status(order.Status)</option>
+                                    @foreach (var s in order.NextStatuses)
                                     {
-                                        <option value="@s" selected="@(s == order.Status)">@Html.Status(s)</option>
+                                        <option value="@s">@Html.Status(s)</option>
                                     }
                                 </select>
                                 <span class="ad-ico ad-ico--14 ad-ico--chev"></span>

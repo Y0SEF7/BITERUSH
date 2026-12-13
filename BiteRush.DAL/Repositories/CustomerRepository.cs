@@ -9,9 +9,13 @@ namespace BiteRush.DAL.Repositories
         Task<Customer?> GetActiveByIdAsync(int customerId);
         Task<Customer?> GetActiveByEmailAsync(string email);     // used by Login
         Task<bool> EmailExistsAsync(string email);               // used by Register
-        Task<List<Customer>> GetActiveCustomersAsync();          // admin Customers page
+        Task<bool> IsActiveAsync(int customerId);                // the account exists and is not deleted
         Task<int> CountActiveCustomersAsync();                   // dashboard
-        Task<List<Customer>> GetActiveWithOrdersAsync();         // admin Customers page (orders count, total spent)
+        Task<int> CountCreatedSinceAsync(DateTime from);         // dashboard "+3 new"
+
+        // Admin Customers page (search + paging run in SQL; only the page's customers load their orders)
+        Task<List<Customer>> GetActivePageAsync(string? search, int skip, int take);
+        Task<int> CountActiveAsync(string? search);
     }
 
     public class CustomerRepository : GenericRepository<Customer>, ICustomerRepository
@@ -35,20 +39,38 @@ namespace BiteRush.DAL.Repositories
             return await _set.AnyAsync(c => c.Email == email && !c.IsDeleted);
         }
 
-        public async Task<List<Customer>> GetActiveCustomersAsync()
+        public Task<bool> IsActiveAsync(int customerId) =>
+            _set.AnyAsync(c => c.CustomerId == customerId && !c.IsDeleted);
+
+        // Not deleted + search by name, email or phone -> SQL WHERE
+        private IQueryable<Customer> FilterActive(string? search)
         {
-            return await _set.Where(c => !c.IsDeleted)
-                             .OrderByDescending(c => c.CreatedAt)
-                             .ToListAsync();
+            var query = _set.Where(c => !c.IsDeleted);
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                search = search.Trim();
+                query = query.Where(c => c.FullName.Contains(search) || c.Email.Contains(search) || c.Phone.Contains(search));
+            }
+
+            return query;
         }
 
-        public async Task<List<Customer>> GetActiveWithOrdersAsync()
-        {
-            return await _set.Include(c => c.Orders).ThenInclude(o => o.OrderItems)
-                             .Where(c => !c.IsDeleted)
-                             .OrderByDescending(c => c.CreatedAt)
-                             .ToListAsync();
-        }
+        public Task<List<Customer>> GetActivePageAsync(string? search, int skip, int take) =>
+            FilterActive(search)
+                .AsNoTracking()
+                .Include(c => c.Orders).ThenInclude(o => o.OrderItems)
+                .OrderByDescending(c => c.CreatedAt)
+                .ThenByDescending(c => c.CustomerId)
+                .Skip(skip)
+                .Take(take)
+                .ToListAsync();
+
+        public Task<int> CountActiveAsync(string? search) =>
+            FilterActive(search).CountAsync();
+
+        public Task<int> CountCreatedSinceAsync(DateTime from) =>
+            _set.CountAsync(c => !c.IsDeleted && c.CreatedAt >= from);
 
         public async Task<int> CountActiveCustomersAsync()
         {

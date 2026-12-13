@@ -63,7 +63,7 @@ namespace Food_Delivery_System___BITERUSH.Helpers
             {
                 "Paid" => html.T("Paid", "مدفوع"),
                 "Unpaid" => html.T("Unpaid", "غير مدفوع"),
-                _ => "—"
+                _ => paymentStatus
             };
         }
     }

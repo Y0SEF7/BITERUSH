@@ -2,6 +2,7 @@ using BiteRush.BLL.DTOs;
 using BiteRush.DAL.Entities;
 using BiteRush.DAL.Enums;
 using BiteRush.DAL.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace BiteRush.BLL.Services
 {
@@ -14,8 +15,9 @@ namespace BiteRush.BLL.Services
         Task<OrderDto?> GetCustomerOrderAsync(int customerId, int orderId);        // null = not his order
 
         // ---------- Admin ----------
-        Task<List<OrderDto>> GetAllAsync(string? status, string? search);          // newest first
+        Task<PagedResult<OrderDto>> GetPageAsync(string? status, string? search, int page, int pageSize);   // newest first, filter + paging in SQL
         Task<Dictionary<string, int>> CountByStatusAsync();                        // the numbers on the filter pills
+        Task<(decimal Paid, decimal Unpaid)> GetPaymentTotalsAsync(string? search); // Invoices page boxes
         Task<OrderDto?> GetAsync(int orderId);
         Task<string?> UpdateStatusAsync(int orderId, string status);               // null = success, otherwise the error message
         Task<string?> MarkDeliveredAsync(int orderId);                             // Delivered = the cash was collected
@@ -23,6 +25,20 @@ namespace BiteRush.BLL.Services
 
     public class OrderService : IOrderService
     {
+        // The only allowed status changes (always forward, never back):
+        //   Pending        -> Preparing or Cancelled
+        //   Preparing      -> OutForDelivery or Cancelled
+        //   OutForDelivery -> Delivered or Cancelled
+        //   Delivered / Cancelled -> nothing (the order is finished)
+        public static readonly Dictionary<OrderStatus, OrderStatus[]> AllowedNext = new Dictionary<OrderStatus, OrderStatus[]>
+        {
+            [OrderStatus.Pending] = new[] { OrderStatus.Preparing, OrderStatus.Cancelled },
+            [OrderStatus.Preparing] = new[] { OrderStatus.OutForDelivery, OrderStatus.Cancelled },
+            [OrderStatus.OutForDelivery] = new[] { OrderStatus.Delivered, OrderStatus.Cancelled },
+            [OrderStatus.Delivered] = new OrderStatus[0],
+            [OrderStatus.Cancelled] = new OrderStatus[0]
+        };
+
         private readonly IOrderRepository _orders;
         private readonly IInvoiceRepository _invoices;
         private readonly ICartRepository _cart;
@@ -61,6 +77,10 @@ namespace BiteRush.BLL.Services
         // Everything runs in ONE transaction: if any step fails nothing is saved.
         public async Task<(int? OrderId, string? Error)> PlaceOrderAsync(int customerId, CheckoutDto dto)
         {
+            // A deleted account can't order
+            if (!await _customers.IsActiveAsync(customerId))
+                return (null, "Your account is not active.");
+
             var cartItems = await _cart.GetCustomerCartAsync(customerId);
             if (cartItems.Count == 0)
                 return (null, "Your cart is empty.");
@@ -70,60 +90,73 @@ namespace BiteRush.BLL.Services
                 return (null, $"\"{unavailable.Product.NameEn}\" is not available now. Please remove it from your cart.");
 
             await using var transaction = await _unitOfWork.BeginTransactionAsync();
-
-            // 1) The order and its items (UnitPrice = the price right now)
-            var order = new Order
+            try
             {
-                CustomerId = customerId,
-                OrderDate = DateTime.Now,
-                Status = OrderStatus.Pending,
-                DeliveryName = dto.DeliveryName.Trim(),
-                DeliveryPhone = dto.DeliveryPhone.Trim(),
-                Street = dto.Street.Trim(),
-                Area = dto.Area.Trim(),
-                BuildingDetails = dto.BuildingDetails?.Trim(),
-                Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim(),
-                DeliveryFee = CartService.DeliveryFee
-            };
-
-            foreach (var ci in cartItems)
-            {
-                order.OrderItems.Add(new OrderItem
+                // 1) The order and its items (UnitPrice = the price right now)
+                var order = new Order
                 {
-                    ProductId = ci.ProductId,
-                    Quantity = ci.Quantity,
-                    UnitPrice = ci.Product.Price
+                    CustomerId = customerId,
+                    OrderDate = DateTime.Now,
+                    Status = OrderStatus.Pending,
+                    DeliveryName = dto.DeliveryName.Trim(),
+                    DeliveryPhone = dto.DeliveryPhone.Trim(),
+                    Street = dto.Street.Trim(),
+                    Area = dto.Area.Trim(),
+                    BuildingDetails = dto.BuildingDetails?.Trim(),
+                    Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim(),
+                    DeliveryFee = CartService.DeliveryFee
+                };
+
+                foreach (var ci in cartItems)
+                {
+                    order.OrderItems.Add(new OrderItem
+                    {
+                        ProductId = ci.ProductId,
+                        Quantity = ci.Quantity,
+                        UnitPrice = ci.Product.Price
+                    });
+                }
+
+                await _orders.AddAsync(order);
+                await _unitOfWork.SaveChangesAsync();          // now order.OrderId has a value
+
+                // 2) The invoice: INV-<OrderId>
+                await _invoices.AddAsync(new Invoice
+                {
+                    OrderId = order.OrderId,
+                    InvoiceNumber = "INV-" + order.OrderId.ToString("0000"),
+                    IssueDate = DateTime.Now
                 });
+
+                // 3) Empty the cart
+                await _cart.ClearAsync(customerId);
+
+                await _unitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return (order.OrderId, null);
             }
-
-            await _orders.AddAsync(order);
-            await _unitOfWork.SaveChangesAsync();          // now order.OrderId has a value
-
-            // 2) The invoice: INV-<OrderId>
-            await _invoices.AddAsync(new Invoice
+            catch (DbUpdateException)
             {
-                OrderId = order.OrderId,
-                InvoiceNumber = "INV-" + order.OrderId.ToString("0000"),
-                IssueDate = DateTime.Now
-            });
-
-            // 3) Empty the cart
-            await _cart.ClearAsync(customerId);
-
-            await _unitOfWork.SaveChangesAsync();
-            await transaction.CommitAsync();
-
-            return (order.OrderId, null);
+                // Nothing was saved: the transaction is rolled back when it is disposed without Commit
+                return (null, "Your order couldn't be placed. Please try again.");
+            }
         }
 
         public async Task<List<OrderDto>> GetCustomerOrdersAsync(int customerId)
         {
+            if (!await _customers.IsActiveAsync(customerId))
+                return new List<OrderDto>();
+
             var orders = await _orders.GetByCustomerAsync(customerId);
             return orders.Select(ToDto).ToList();
         }
 
         public async Task<OrderDto?> GetCustomerOrderAsync(int customerId, int orderId)
         {
+            if (!await _customers.IsActiveAsync(customerId))
+                return null;
+
             var order = await _orders.GetWithDetailsAsync(orderId);
             if (order == null || order.CustomerId != customerId)
                 return null;
@@ -133,37 +166,42 @@ namespace BiteRush.BLL.Services
 
         // ================= Admin =================
 
-        public async Task<List<OrderDto>> GetAllAsync(string? status, string? search)
+        public async Task<PagedResult<OrderDto>> GetPageAsync(string? status, string? search, int page, int pageSize)
         {
             OrderStatus? filter = null;
             if (Enum.TryParse(status, out OrderStatus parsed) && Enum.IsDefined(parsed))
                 filter = parsed;
 
-            var orders = (await _orders.GetAllWithDetailsAsync(filter)).Select(ToDto).ToList();
+            search = search?.Trim();
 
-            // Search by order number, customer name / phone or product name
-            if (!string.IsNullOrWhiteSpace(search))
+            int total = await _orders.CountAsync(filter, search);
+            page = PagedResult<OrderDto>.ClampPage(page, total, pageSize, out int totalPages);
+
+            var orders = await _orders.GetPageAsync(filter, search, (page - 1) * pageSize, pageSize);
+
+            return new PagedResult<OrderDto>
             {
-                search = search.Trim().TrimStart('#');
-                orders = orders.Where(o =>
-                        o.OrderNumber.Contains(search, StringComparison.OrdinalIgnoreCase)
-                     || o.InvoiceNumber.Contains(search, StringComparison.OrdinalIgnoreCase)
-                     || o.CustomerName.Contains(search, StringComparison.OrdinalIgnoreCase)
-                     || o.DeliveryPhone.Contains(search)
-                     || o.Items.Any(i => i.NameEn.Contains(search, StringComparison.OrdinalIgnoreCase) || i.NameAr.Contains(search)))
-                    .ToList();
-            }
-
-            return orders;
+                Items = orders.Select(ToDto).ToList(),
+                TotalCount = total,
+                Page = page,
+                TotalPages = totalPages
+            };
         }
 
         public async Task<Dictionary<string, int>> CountByStatusAsync()
         {
-            var counts = new Dictionary<string, int>();
-            foreach (OrderStatus s in Enum.GetValues<OrderStatus>())
-                counts[s.ToString()] = await _orders.CountByStatusAsync(s);
+            var counts = await _orders.CountByStatusAsync();      // one GROUP BY query
 
-            return counts;
+            // Every status is in the result, even with 0 orders
+            return Enum.GetValues<OrderStatus>().ToDictionary(s => s.ToString(), s => counts.GetValueOrDefault(s));
+        }
+
+        public async Task<(decimal Paid, decimal Unpaid)> GetPaymentTotalsAsync(string? search)
+        {
+            search = search?.Trim();
+            decimal paid = await _orders.SumTotalAsync(delivered: true, search);
+            decimal unpaid = await _orders.SumTotalAsync(delivered: false, search);
+            return (paid, unpaid);
         }
 
         public async Task<OrderDto?> GetAsync(int orderId)
@@ -172,8 +210,7 @@ namespace BiteRush.BLL.Services
             return order == null ? null : ToDto(order);
         }
 
-        // Pending -> Preparing -> Out for delivery, or Cancelled.
-        // "Delivered" is set only by MarkDeliveredAsync (it means the cash was collected).
+        // Only the changes in AllowedNext are accepted (no going back, nothing after Delivered / Cancelled)
         public async Task<string?> UpdateStatusAsync(int orderId, string status)
         {
             var order = await _orders.GetByIdAsync(orderId);
@@ -183,32 +220,38 @@ namespace BiteRush.BLL.Services
             if (!Enum.TryParse(status, out OrderStatus newStatus) || !Enum.IsDefined(newStatus))
                 return "Please choose a status.";
 
+            if (newStatus == order.Status)
+                return null;                                     // nothing changed
+
             if (order.Status == OrderStatus.Delivered || order.Status == OrderStatus.Cancelled)
                 return "This order is finished, its status can't be changed.";
 
-            if (newStatus == OrderStatus.Delivered)
-                return "Use \"Mark delivered & paid\" when the cash is collected.";
+            if (!AllowedNext[order.Status].Contains(newStatus))
+                return $"An order can't go from {order.Status} to {newStatus}.";
 
             order.Status = newStatus;
+
+            // Delivered = the cash was collected now (the DB check: Delivered <-> DeliveredAt is filled)
+            if (newStatus == OrderStatus.Delivered)
+                order.DeliveredAt = DateTime.Now;
+
             _orders.Update(order);
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+
+            try
+            {
+                await _unitOfWork.SaveChangesAsync();
+                return null;
+            }
+            catch (DbUpdateException)
+            {
+                return "The order couldn't be updated. Please try again.";
+            }
         }
 
-        public async Task<string?> MarkDeliveredAsync(int orderId)
+        // "Mark delivered & paid" button (only after "Out for delivery")
+        public Task<string?> MarkDeliveredAsync(int orderId)
         {
-            var order = await _orders.GetByIdAsync(orderId);
-            if (order == null)
-                return "Order not found.";
-
-            if (order.Status == OrderStatus.Delivered || order.Status == OrderStatus.Cancelled)
-                return "This order is finished, its status can't be changed.";
-
-            order.Status = OrderStatus.Delivered;
-            order.DeliveredAt = DateTime.Now;      // the DB check: Delivered <-> DeliveredAt is filled
-            _orders.Update(order);
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+            return UpdateStatusAsync(orderId, OrderStatus.Delivered.ToString());
         }
 
         // ================= Helpers =================
@@ -224,9 +267,8 @@ namespace BiteRush.BLL.Services
                 OrderDate = o.OrderDate,
                 DeliveredAt = o.DeliveredAt,
                 Status = o.Status.ToString(),
-                PaymentStatus = o.Status == OrderStatus.Delivered ? "Paid"
-                              : o.Status == OrderStatus.Cancelled ? "None"
-                              : "Unpaid",
+                // Like the ERD: Paid only when Delivered, otherwise Unpaid (cancelled orders too)
+                PaymentStatus = o.Status == OrderStatus.Delivered ? "Paid" : "Unpaid",
                 CustomerId = o.CustomerId,
                 CustomerName = o.Customer?.FullName ?? o.DeliveryName,
                 CustomerEmail = o.Customer?.Email ?? "",
@@ -249,6 +291,7 @@ namespace BiteRush.BLL.Services
                 }).ToList()
             };
 
+            dto.NextStatuses = AllowedNext[o.Status].Select(s => s.ToString()).ToList();
             dto.ItemsCount = dto.Items.Sum(i => i.Quantity);
             dto.Subtotal = dto.Items.Sum(i => i.LineTotal);
             dto.Total = dto.Subtotal + dto.DeliveryFee;

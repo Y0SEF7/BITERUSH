@@ -2,7 +2,6 @@
 @{
     // Admin pages: blue sidebar on the left + page content on the right (like Figma)
     string controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
-    int pendingOrders = ViewData["PendingOrders"] as int? ?? 0;
 
     string name = User.Identity?.Name ?? "Admin";
     string email = User.FindFirstValue(ClaimTypes.Email) ?? "";
@@ -41,10 +40,7 @@
         </a>
         <a class="ad-nav @(controller == "Orders" ? "active" : "")" asp-controller="Orders" asp-action="Index">
             <span class="ad-ico ad-ico--bag"></span><span>@Html.T("Orders", "الطلبات")</span>
-            @if (pendingOrders > 0)
-            {
-                <span class="ad-nav__badge">@pendingOrders</span>
-            }
+            @await Component.InvokeAsync("PendingOrders")
         </a>
         <a class="ad-nav @(controller == "Invoices" ? "active" : "")" asp-controller="Invoices" asp-action="Index">
             <span class="ad-ico ad-ico--receipt"></span><span>@Html.T("Invoices", "الفواتير")</span>

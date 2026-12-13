@@ -16,8 +16,10 @@ namespace BiteRush.DAL.Repositories
     {
         public CartRepository(BiteRushDbContext context) : base(context) { }
 
+        // Read only (AsNoTracking): to change an item use GetItemAsync
         public Task<List<CartItem>> GetCustomerCartAsync(int customerId) =>
-            _set.Include(ci => ci.Product)
+            _set.AsNoTracking()
+                .Include(ci => ci.Product)
                 .Where(ci => ci.CustomerId == customerId)
                 .OrderBy(ci => ci.AddedAt)
                 .ToListAsync();

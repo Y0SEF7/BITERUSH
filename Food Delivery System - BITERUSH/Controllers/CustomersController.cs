@@ -22,24 +22,23 @@ namespace Food_Delivery_System___BITERUSH.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(string? search, int page = 1)
         {
-            var customers = await _customerService.GetAllAsync(search);
-
-            int totalPages = Math.Max(1, (int)Math.Ceiling(customers.Count / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
+            // Search + paging run in the database (BLL -> DAL)
+            var result = await _customerService.GetPageAsync(search, page, PageSize);
 
             var model = new CustomersPageViewModel
             {
-                Customers = customers.Skip((page - 1) * PageSize).Take(PageSize).ToList(),
-                FilteredCount = customers.Count,
+                Customers = result.Items,
+                FilteredCount = result.TotalCount,
                 Search = search,
-                Page = page,
-                TotalPages = totalPages
+                Page = result.Page,
+                TotalPages = result.TotalPages
             };
 
             return View(model);
         }
 
-        // Soft delete: same rules as when the customer deletes his own account
+        // Soft delete: same rules as when the customer deletes his own account.
+        // His login stops working at once (the cookie is checked on every request, see Program.cs)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)

@@ -80,14 +80,7 @@
                 <span class="ad-muted" style="font-size: 12px;">@Html.Date(inv.OrderDate, "dd MMM yyyy · hh:mm tt")</span>
                 <span class="ad-bold">@Html.Money(inv.Total)</span>
                 <span>
-                    @if (inv.PaymentStatus == "None")
-                    {
-                        <span class="ad-status ad-status--Cancelled">@Html.Status("Cancelled")</span>
-                    }
-                    else
-                    {
-                        <span class="ad-status ad-pay-pill--@inv.PaymentStatus">@Html.Payment(inv.PaymentStatus)</span>
-                    }
+                    <span class="ad-status ad-pay-pill--@inv.PaymentStatus">@Html.Payment(inv.PaymentStatus)</span>
                 </span>
                 <span class="ad-end">
                     <a class="ad-invoice-btn" asp-controller="Orders" asp-action="Details" asp-route-id="@inv.Id">
