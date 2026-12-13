@@ -25,7 +25,9 @@ namespace BiteRush.DAL.Configurations
             builder.Property(c => c.BuildingDetails).HasMaxLength(100);
             builder.Property(c => c.PasswordHash).IsRequired().HasMaxLength(255);
             builder.Property(c => c.CreatedAt).HasDefaultValueSql("GETDATE()");
-            builder.Property(c => c.IsDeleted).IsRequired();
+            builder.Property(c => c.IsDeleted)
+                   .IsRequired()
+                   .HasDefaultValue(false);
 
             // Email is unique only among active accounts,
             // so a customer who deleted the account can register again with the same email.
