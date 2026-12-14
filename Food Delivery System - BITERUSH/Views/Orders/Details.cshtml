@@ -6,7 +6,8 @@
 
     bool finished = Model.NextStatuses.Count == 0;              // Delivered / Cancelled
     bool canCancel = Model.NextStatuses.Contains("Cancelled");
-    bool canDeliver = Model.NextStatuses.Contains("Delivered");  // only after "Out for delivery"
+    bool canDeliver = Model.CanMarkDelivered;                   // only after "Out for delivery"
+    bool cancelled = Model.Status == "Cancelled";
 
     // The steps before the current one are shown as done (orange check).
     // A step can be chosen only if it is the current one or the allowed next one (never back).
@@ -99,6 +100,10 @@
                         @if (Model.DeliveredAt != null)
                         {
                             @(Html.T("Collected on ", "اتحصّل يوم ") + Html.Date(Model.DeliveredAt.Value))
+                        }
+                        else if (cancelled)
+                        {
+                            @Html.T("Order cancelled · nothing to collect", "الطلب ملغي · مفيش فلوس تتحصّل")
                         }
                         else
                         {

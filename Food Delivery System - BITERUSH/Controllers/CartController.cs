@@ -52,16 +52,10 @@ namespace Food_Delivery_System___BITERUSH.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Change(int productId, int change, string? returnUrl)
         {
-            if (change > 0)
-            {
-                string? error = await _cartService.AddAsync(CustomerId, productId);
-                if (error != null)
-                    TempData["Error"] = error;
-            }
-            else
-            {
-                await _cartService.ChangeQuantityAsync(CustomerId, productId, -1);
-            }
+            // +1 works like "Add" (checks the product is available), -1 removes one piece
+            string? error = await _cartService.ChangeQuantityAsync(CustomerId, productId, change > 0 ? 1 : -1);
+            if (error != null)
+                TempData["Error"] = error;
 
             return GoBack(returnUrl);
         }
@@ -70,7 +64,10 @@ namespace Food_Delivery_System___BITERUSH.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Remove(int productId)
         {
-            await _cartService.RemoveAsync(CustomerId, productId);
+            string? error = await _cartService.RemoveAsync(CustomerId, productId);
+            if (error != null)
+                TempData["Error"] = error;
+
             return RedirectToAction("Index");
         }
 
@@ -78,7 +75,10 @@ namespace Food_Delivery_System___BITERUSH.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Clear()
         {
-            await _cartService.ClearAsync(CustomerId);
+            string? error = await _cartService.ClearAsync(CustomerId);
+            if (error != null)
+                TempData["Error"] = error;
+
             return RedirectToAction("Index");
         }
 
@@ -113,7 +113,10 @@ namespace Food_Delivery_System___BITERUSH.Controllers
             // Something is wrong -> show the form again with the typed values
             var cart = await _cartService.GetCartAsync(CustomerId);
             if (cart.Items.Count == 0)
+            {
+                TempData["Error"] = ModelState[""]?.Errors.FirstOrDefault()?.ErrorMessage;   // e.g. "Your cart is empty."
                 return RedirectToAction("Index");
+            }
 
             ViewBag.Cart = cart;
             return View(dto);

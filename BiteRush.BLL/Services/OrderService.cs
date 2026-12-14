@@ -1,3 +1,4 @@
+using System.Data.Common;
 using BiteRush.BLL.DTOs;
 using BiteRush.DAL.Entities;
 using BiteRush.DAL.Enums;
@@ -25,16 +26,18 @@ namespace BiteRush.BLL.Services
 
     public class OrderService : IOrderService
     {
-        // The only allowed status changes (always forward, never back):
+        // The status changes allowed in the normal status list (always forward, never back):
         //   Pending        -> Preparing or Cancelled
         //   Preparing      -> OutForDelivery or Cancelled
-        //   OutForDelivery -> Delivered or Cancelled
+        //   OutForDelivery -> Cancelled
         //   Delivered / Cancelled -> nothing (the order is finished)
+        // OutForDelivery -> Delivered is NOT here: Delivered means "the cash was collected",
+        // so it is set only by MarkDeliveredAsync (the "Mark delivered & paid" button).
         public static readonly Dictionary<OrderStatus, OrderStatus[]> AllowedNext = new Dictionary<OrderStatus, OrderStatus[]>
         {
             [OrderStatus.Pending] = new[] { OrderStatus.Preparing, OrderStatus.Cancelled },
             [OrderStatus.Preparing] = new[] { OrderStatus.OutForDelivery, OrderStatus.Cancelled },
-            [OrderStatus.OutForDelivery] = new[] { OrderStatus.Delivered, OrderStatus.Cancelled },
+            [OrderStatus.OutForDelivery] = new[] { OrderStatus.Cancelled },
             [OrderStatus.Delivered] = new OrderStatus[0],
             [OrderStatus.Cancelled] = new OrderStatus[0]
         };
@@ -74,25 +77,39 @@ namespace BiteRush.BLL.Services
         }
 
         // Cart -> Order + OrderItems + Invoice, then empty the cart.
-        // Everything runs in ONE transaction: if any step fails nothing is saved.
+        // Everything runs in ONE transaction: if any step fails (or we stop) nothing is saved.
         public async Task<(int? OrderId, string? Error)> PlaceOrderAsync(int customerId, CheckoutDto dto)
         {
             // A deleted account can't order
             if (!await _customers.IsActiveAsync(customerId))
                 return (null, "Your account is not active.");
 
-            var cartItems = await _cart.GetCustomerCartAsync(customerId);
-            if (cartItems.Count == 0)
-                return (null, "Your cart is empty.");
-
-            var unavailable = cartItems.FirstOrDefault(ci => !ci.Product.IsAvailable);
-            if (unavailable != null)
-                return (null, $"\"{unavailable.Product.NameEn}\" is not available now. Please remove it from your cart.");
-
+            // "return" before Commit -> the transaction is rolled back when it is disposed
             await using var transaction = await _unitOfWork.BeginTransactionAsync();
             try
             {
-                // 1) The order and its items (UnitPrice = the price right now)
+                // 1) Read the cart INSIDE the transaction -> the newest prices and availability
+                var cartItems = await _cart.GetCustomerCartAsync(customerId);
+                if (cartItems.Count == 0)
+                    return (null, "Your cart is empty.");
+
+                var unavailable = cartItems.FirstOrDefault(ci => !ci.Product.IsAvailable);
+                if (unavailable != null)
+                    return (null, $"\"{unavailable.Product.NameEn}\" is not available now. Please remove it from your cart.");
+
+                // 2) Take the items out of the cart: delete exactly the rows we read (same product + same quantity).
+                //    - "Place order" clicked twice: the second click waits here until the first one is saved,
+                //      then finds nothing to delete -> it stops, so only ONE order is created.
+                //    - A quantity changed after we read the cart -> that row is not deleted -> we stop.
+                //    - A product added after we read the cart is not touched -> it stays in the cart.
+                int taken = 0;
+                foreach (var ci in cartItems)
+                    taken += await _cart.DeleteItemAsync(customerId, ci.ProductId, onlyIfQuantity: ci.Quantity);
+
+                if (taken != cartItems.Count)
+                    return (null, "Your cart changed while placing the order. Please check it and try again.");
+
+                // 3) The order and its items (UnitPrice = the price we just read)
                 var order = new Order
                 {
                     CustomerId = customerId,
@@ -120,7 +137,7 @@ namespace BiteRush.BLL.Services
                 await _orders.AddAsync(order);
                 await _unitOfWork.SaveChangesAsync();          // now order.OrderId has a value
 
-                // 2) The invoice: INV-<OrderId>
+                // 4) The invoice: INV-<OrderId>
                 await _invoices.AddAsync(new Invoice
                 {
                     OrderId = order.OrderId,
@@ -128,15 +145,12 @@ namespace BiteRush.BLL.Services
                     IssueDate = DateTime.Now
                 });
 
-                // 3) Empty the cart
-                await _cart.ClearAsync(customerId);
-
                 await _unitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
 
                 return (order.OrderId, null);
             }
-            catch (DbUpdateException)
+            catch (Exception ex) when (ex is DbUpdateException || ex is DbException)
             {
                 // Nothing was saved: the transaction is rolled back when it is disposed without Commit
                 return (null, "Your order couldn't be placed. Please try again.");
@@ -226,17 +240,37 @@ namespace BiteRush.BLL.Services
             if (order.Status == OrderStatus.Delivered || order.Status == OrderStatus.Cancelled)
                 return "This order is finished, its status can't be changed.";
 
+            // Delivered = paid -> only with the "Mark delivered & paid" button
+            if (newStatus == OrderStatus.Delivered)
+                return "Use \"Mark delivered & paid\" after the customer pays.";
+
             if (!AllowedNext[order.Status].Contains(newStatus))
                 return $"An order can't go from {order.Status} to {newStatus}.";
 
             order.Status = newStatus;
-
-            // Delivered = the cash was collected now (the DB check: Delivered <-> DeliveredAt is filled)
-            if (newStatus == OrderStatus.Delivered)
-                order.DeliveredAt = DateTime.Now;
-
             _orders.Update(order);
+            return await SaveAsync();
+        }
 
+        // "Mark delivered & paid" button: the ONLY way to Delivered (Cash on Delivery: delivered = the cash was collected)
+        public async Task<string?> MarkDeliveredAsync(int orderId)
+        {
+            var order = await _orders.GetByIdAsync(orderId);
+            if (order == null)
+                return "Order not found.";
+
+            if (order.Status != OrderStatus.OutForDelivery)
+                return "Only an order that is out for delivery can be marked as delivered & paid.";
+
+            order.Status = OrderStatus.Delivered;
+            order.DeliveredAt = DateTime.Now;                    // the DB check: Delivered <-> DeliveredAt is filled
+            _orders.Update(order);
+            return await SaveAsync();
+        }
+
+        // SaveChanges -> null, or a message if the database refused the change
+        private async Task<string?> SaveAsync()
+        {
             try
             {
                 await _unitOfWork.SaveChangesAsync();
@@ -246,12 +280,6 @@ namespace BiteRush.BLL.Services
             {
                 return "The order couldn't be updated. Please try again.";
             }
-        }
-
-        // "Mark delivered & paid" button (only after "Out for delivery")
-        public Task<string?> MarkDeliveredAsync(int orderId)
-        {
-            return UpdateStatusAsync(orderId, OrderStatus.Delivered.ToString());
         }
 
         // ================= Helpers =================
@@ -292,6 +320,7 @@ namespace BiteRush.BLL.Services
             };
 
             dto.NextStatuses = AllowedNext[o.Status].Select(s => s.ToString()).ToList();
+            dto.CanMarkDelivered = o.Status == OrderStatus.OutForDelivery;
             dto.ItemsCount = dto.Items.Sum(i => i.Quantity);
             dto.Subtotal = dto.Items.Sum(i => i.LineTotal);
             dto.Total = dto.Subtotal + dto.DeliveryFee;
