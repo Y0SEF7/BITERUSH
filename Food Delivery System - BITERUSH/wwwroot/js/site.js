@@ -90,3 +90,15 @@ document.addEventListener("submit", function (e) {
         form.querySelectorAll("button[type=submit]").forEach(function (b) { b.disabled = true; });
     }, 0);
 });
+
+// Eye button next to a password (Login, Register): show / hide the password.
+// <button data-toggle-password="Password"> = the id of its input
+document.addEventListener("click", function (e) {
+    var button = e.target.closest ? e.target.closest("[data-toggle-password]") : null;
+    if (!button) {
+        return;
+    }
+    var input = document.getElementById(button.dataset.togglePassword);
+    input.type = input.type === "password" ? "text" : "password";
+});
+

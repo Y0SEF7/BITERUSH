@@ -105,6 +105,9 @@
                 <div class="br-input">
                     <span class="br-ico br-ico--lock"></span>
                     <input asp-for="Password" type="password" placeholder="••••••••" autocomplete="new-password" />
+                    <button type="button" class="br-eye" data-toggle-password="Password" aria-label="@Html.T("Show password", "اظهر كلمة السر")">
+                        <span class="br-ico br-ico--eye"></span>
+                    </button>
                 </div>
                 <span asp-validation-for="Password"></span>
             </div>
@@ -114,6 +117,9 @@
                 <div class="br-input">
                     <span class="br-ico br-ico--lock"></span>
                     <input asp-for="ConfirmPassword" type="password" placeholder="••••••••" autocomplete="new-password" />
+                    <button type="button" class="br-eye" data-toggle-password="ConfirmPassword" aria-label="@Html.T("Show password", "اظهر كلمة السر")">
+                        <span class="br-ico br-ico--eye"></span>
+                    </button>
                 </div>
                 <span asp-validation-for="ConfirmPassword"></span>
             </div>

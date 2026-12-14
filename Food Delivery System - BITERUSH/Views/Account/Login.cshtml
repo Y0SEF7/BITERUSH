@@ -83,13 +83,4 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        // Eye button: show / hide the password
-        document.querySelectorAll("[data-toggle-password]").forEach(function (button) {
-            button.addEventListener("click", function () {
-                var input = document.getElementById(button.dataset.togglePassword);
-                input.type = input.type === "password" ? "text" : "password";
-            });
-        });
-    </script>
 }
