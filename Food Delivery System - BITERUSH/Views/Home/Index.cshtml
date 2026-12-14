@@ -17,7 +17,7 @@
     <img class="br-hero__bg" src="~/images/home/hero-wide.png" alt="" />
 
     <h1 class="br-hero__headline m-0">
-        <span>@Html.T("BITERUSH", "بايت راش")</span>
+        <span>BITERUSH</span>
         <span>@Html.T("DELIVERED", "توصلك لحد")</span>
     </h1>
     <div class="br-hero__door">@Html.T("TO YOUR DOOR", "باب البيت")</div>
@@ -46,12 +46,12 @@
 <!-- ===== About ===== -->
 <section class="br-about" id="about">
     <div class="br-about__inner" dir="ltr">
-        <p class="br-about__script">@Html.T("BiteRush", "بايت راش")</p>
+        <p class="br-about__script" dir="ltr">BiteRush</p>
         <p class="br-about__text">
             @Html.Raw(Html.T("WAS CREATED FROM A SIMPLE IDEA: TO MAKE<br />HEALTHY, DELICIOUS FOOD ACCESSIBLE TO<br />EVERYONE. WHAT STARTED AS A PASSION FOR<br />FRESH INGREDIENTS AND BALANCED NUTRITION<br />HAS GROWN INTO A TRUSTED PLACE", "اتعمل من فكرة بسيطة: إن الأكل الصحي<br />واللذيذ يبقى في إيد الكل. اللي بدأ كشغف<br />بالمكونات الطازة والأكل المتوازن<br />كبر وبقى مكان بيثق فيه الناس"))
         </p>
         <a class="br-about__btn" asp-controller="Menu" asp-action="Index">
-            @Html.T("More about us", "اعرف عننا أكتر")
+            @Html.T("Menu", "المنيو")
             <img class="br-flip" src="~/images/home/icon-arrow-right.svg" width="20" height="20" alt="" />
         </a>
 
@@ -151,7 +151,7 @@
             <img class="br-poster__bg" src="~/images/home/hero-burger.png" alt="" />
             <div class="br-poster__ready-text">
                 <span class="font-playfair">@Html.T("Ready-to-Eat", "جاهزة للأكل")</span>
-                <span class="font-anton">@Html.T("BITERUSH", "بايت راش")<br />@Html.T("DELIVERED", "لحد عندك")</span>
+                <span class="font-anton">BITERUSH<br />@Html.T("DELIVERED", "لحد عندك")</span>
             </div>
             <div class="br-poster__checker"></div>
         </div>

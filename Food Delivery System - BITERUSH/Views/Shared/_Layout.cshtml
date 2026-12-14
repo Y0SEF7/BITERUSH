@@ -45,7 +45,7 @@
         <div class="br-nav__left">
             <a class="br-logo" asp-controller="Home" asp-action="Index">
                 <img src="~/images/home/logo-mark.svg" width="34" height="34" alt="" />
-                <span>@Html.T("BITERUSH", "بايت راش")</span>
+                <span class="br-brand" dir="ltr">BITERUSH</span>
             </a>
 
             <nav class="br-nav__links">
@@ -122,10 +122,9 @@
                 <div class="br-footer__col br-footer__col--brand">
                     <a class="br-logo" asp-controller="Home" asp-action="Index">
                         <img src="~/images/home/logo-mark.svg" width="34" height="34" alt="" />
-                        <span>@Html.T("BITERUSH", "بايت راش")</span>
+                        <span class="br-brand" dir="ltr">BITERUSH</span>
                     </a>
                     <p class="br-footer__about">@Html.T("Fresh food, fast delivery.", "أكل طازة، وتوصيل سريع.")<br />@Html.T("Order in a few clicks — pay at your door.", "اطلب في كام ضغطة — وادفع على الباب.")</p>
-                    <partial name="_LangSwitch" model="@("br-footer__lang")" />
                 </div>
 
                 <div class="br-footer__col">

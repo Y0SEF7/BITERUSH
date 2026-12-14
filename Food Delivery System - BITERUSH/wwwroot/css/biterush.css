@@ -42,16 +42,36 @@ body { margin-bottom: 0; }
   padding: 22px 48px;
   background: var(--br-navy);
   font-family: "Inter", sans-serif;
+  /* stays at the top while scrolling */
+  position: sticky;
+  top: 0;
+  z-index: 100;
 }
 
+/* Home: on top of the hero, transparent until the page is scrolled (site.js adds br-nav--scrolled) */
 .br-nav--overlay {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  z-index: 10;
   background: transparent;
+  transition: background-color 0.2s, box-shadow 0.2s;
 }
+
+.br-nav--overlay.br-nav--scrolled {
+  background: var(--br-navy);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+/* The logo word is always "BITERUSH" in English (also on the Arabic pages) */
+.br-brand {
+  font-family: "Anton", sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.48px;
+}
+
+/* the sticky navbar must not cover a section opened with a #link */
+#about, #best-sellers { scroll-margin-top: 90px; }
 
 .br-nav__left {
   display: flex;
@@ -461,7 +481,7 @@ body { margin-bottom: 0; }
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
-  align-items: center;
+  align-items: stretch;      /* all cards in a row have the same height */
   margin-top: 27px;
 }
 
@@ -542,6 +562,7 @@ body { margin-bottom: 0; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-top: auto;          /* price + button always at the bottom of the card */
   padding-top: 4px;
 }
 
@@ -3447,13 +3468,11 @@ a.br-avatar, a.br-avatar:hover { color: var(--br-dark); text-decoration: none; }
 .ad-nav.active .ad-nav__badge { background: var(--br-dark); color: #fff; }
 
 /* Arabic: the big titles that use Anton in the CSS (not the .font-anton class) */
-[dir="rtl"] .br-logo,
 [dir="rtl"] .br-hero__headline,
 [dir="rtl"] .br-hero__door,
 [dir="rtl"] .br-about__text,
 [dir="rtl"] .br-auth__headline { font-weight: 900; }
 
-[dir="rtl"] .br-logo { font-size: 20px; }
 [dir="rtl"] .br-hero__headline { font-size: calc(var(--u) * 130); line-height: 1.15; }
 [dir="rtl"] .br-hero__door { top: calc(var(--u) * 400); font-size: calc(var(--u) * 84); }
 [dir="rtl"] .br-about__text { font-size: 30px; line-height: 1.5; }
