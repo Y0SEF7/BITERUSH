@@ -46,15 +46,17 @@ namespace BiteRush.BLL.Services
         private readonly IInvoiceRepository _invoices;
         private readonly ICartRepository _cart;
         private readonly ICustomerRepository _customers;
+        private readonly IProductRepository _products;
         private readonly IUnitOfWork _unitOfWork;
 
         public OrderService(IOrderRepository orders, IInvoiceRepository invoices, ICartRepository cart,
-                            ICustomerRepository customers, IUnitOfWork unitOfWork)
+                            ICustomerRepository customers, IProductRepository products, IUnitOfWork unitOfWork)
         {
             _orders = orders;
             _invoices = invoices;
             _cart = cart;
             _customers = customers;
+            _products = products;
             _unitOfWork = unitOfWork;
         }
 
@@ -97,8 +99,18 @@ namespace BiteRush.BLL.Services
                 if (unavailable != null)
                     return (null, $"\"{unavailable.Product.NameEn}\" is not available now. Please remove it from your cart.");
 
-                // 2) Take the items out of the cart: delete exactly the rows we read (same product + same quantity).
-                //    - "Place order" clicked twice: the second click waits here until the first one is saved,
+                // 2) Lock the products until the order is saved, and check the price / availability didn't change
+                //    after we read them. The default level (Read Committed) doesn't keep what we read fixed,
+                //    so the lock does it: the admin's price change or "not available" waits until we finish.
+                //    (Sorted by ProductId: two checkouts always lock in the same order -> they can't block each other)
+                foreach (var ci in cartItems.OrderBy(ci => ci.ProductId))
+                {
+                    if (!await _products.LockIfUnchangedAsync(ci.ProductId, ci.Product.Price))
+                        return (null, $"The price or availability of \"{ci.Product.NameEn}\" just changed. Please check your cart and try again.");
+                }
+
+                // 3) Take the items out of the cart: delete exactly the rows we read (same product + same quantity).
+                //    - "Place order" clicked twice: the second click waits (at the lock above) until the first one is saved,
                 //      then finds nothing to delete -> it stops, so only ONE order is created.
                 //    - A quantity changed after we read the cart -> that row is not deleted -> we stop.
                 //    - A product added after we read the cart is not touched -> it stays in the cart.
@@ -109,7 +121,7 @@ namespace BiteRush.BLL.Services
                 if (taken != cartItems.Count)
                     return (null, "Your cart changed while placing the order. Please check it and try again.");
 
-                // 3) The order and its items (UnitPrice = the price we just read)
+                // 4) The order and its items (UnitPrice = the price we checked and locked)
                 var order = new Order
                 {
                     CustomerId = customerId,
@@ -137,7 +149,7 @@ namespace BiteRush.BLL.Services
                 await _orders.AddAsync(order);
                 await _unitOfWork.SaveChangesAsync();          // now order.OrderId has a value
 
-                // 4) The invoice: INV-<OrderId>
+                // 5) The invoice: INV-<OrderId>
                 await _invoices.AddAsync(new Invoice
                 {
                     OrderId = order.OrderId,

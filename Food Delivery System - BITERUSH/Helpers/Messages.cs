@@ -125,6 +125,10 @@ namespace Food_Delivery_System___BITERUSH.Helpers
             if (notAvailable.Success)
                 return $"\"{notAvailable.Groups[1].Value}\" مش متاح دلوقتي. شيله من السلة لو سمحت.";
 
+            var changed = Regex.Match(english, "^The price or availability of \"(.+)\" just changed\\. Please check your cart and try again\\.$");
+            if (changed.Success)
+                return $"سعر \"{changed.Groups[1].Value}\" أو حالة توفره اتغيّرت دلوقتي. راجع السلة وجرّب تاني.";
+
             var badStatus = Regex.Match(english, "^An order can't go from (\\w+) to (\\w+)\\.$");
             if (badStatus.Success)
                 return $"الطلب مينفعش يتنقل من \"{StatusArabic.GetValueOrDefault(badStatus.Groups[1].Value, badStatus.Groups[1].Value)}\" لـ \"{StatusArabic.GetValueOrDefault(badStatus.Groups[2].Value, badStatus.Groups[2].Value)}\".";

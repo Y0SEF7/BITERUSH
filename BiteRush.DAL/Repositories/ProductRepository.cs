@@ -20,6 +20,10 @@ namespace BiteRush.DAL.Repositories
         Task<Product?> GetWithCategoryAsync(int productId);
         Task<bool> IsInAnyOrderAsync(int productId);                                  // block delete if true
         Task<bool> IsImageUsedAsync(string imagePath);                                // delete the picture file only if no product uses it
+
+        // Checkout: locks the product row until the order's transaction ends, but only if the price is still
+        // the one we read and the product is still available. false = it changed -> stop the checkout.
+        Task<bool> LockIfUnchangedAsync(int productId, decimal price);
     }
 
     public class ProductRepository : GenericRepository<Product>, IProductRepository
@@ -92,5 +96,17 @@ namespace BiteRush.DAL.Repositories
 
         public Task<bool> IsImageUsedAsync(string imagePath) =>
             _set.AnyAsync(p => p.ImagePath == imagePath);
+
+        // An UPDATE that changes nothing (IsAvailable = true on an available product) but makes SQL Server
+        // lock the row: another UPDATE of this product (the admin changing the price or turning it off)
+        // has to wait until the order is saved. The WHERE checks the product didn't change since we read it.
+        public async Task<bool> LockIfUnchangedAsync(int productId, decimal price)
+        {
+            int rows = await _set
+                .Where(p => p.ProductId == productId && p.Price == price && p.IsAvailable)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.IsAvailable, true));
+
+            return rows == 1;
+        }
     }
 }
