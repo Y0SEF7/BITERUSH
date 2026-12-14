@@ -25,6 +25,7 @@ namespace BiteRush.BLL.DTOs
     public class TopSellerDto
     {
         public string Name { get; set; } = string.Empty;
+        public string NameAr { get; set; } = string.Empty;
         public string? ImagePath { get; set; }
         public int Sold { get; set; }
     }

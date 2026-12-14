@@ -108,7 +108,7 @@
                     <img src="@(seller.ImagePath ?? "/images/no-image.svg")" alt="" />
                 </div>
                 <div class="ad-seller__info">
-                    <div class="ad-seller__row">@seller.Name <small>@seller.Sold @Html.T("sold", "مبيع")</small></div>
+                    <div class="ad-seller__row">@Html.Name(seller.Name, seller.NameAr) <small>@seller.Sold @Html.T("sold", "مبيع")</small></div>
                     <div class="ad-progress"><span style="width: @(seller.Sold * 100 / maxSold)%;"></span></div>
                 </div>
             </div>

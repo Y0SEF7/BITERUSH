@@ -1,6 +1,7 @@
 using BiteRush.BLL.DTOs;
 using BiteRush.DAL.Enums;
 using BiteRush.DAL.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace BiteRush.BLL.Services
 {
@@ -121,8 +122,17 @@ namespace BiteRush.BLL.Services
             customer.BuildingDetails = dto.BuildingDetails?.Trim();
 
             _customers.Update(customer);
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+
+            try
+            {
+                await _unitOfWork.SaveChangesAsync();
+                return null;
+            }
+            catch (DbUpdateException)
+            {
+                // Another account took the same email at the same moment (unique email index)
+                return "This email is already registered.";
+            }
         }
     }
 }

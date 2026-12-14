@@ -1,6 +1,7 @@
 using BiteRush.BLL.DTOs;
 using BiteRush.DAL.Entities;
 using BiteRush.DAL.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace BiteRush.BLL.Services
 {
@@ -103,8 +104,7 @@ namespace BiteRush.BLL.Services
                 });
             }
 
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+            return await SaveAsync();
         }
 
         public async Task ChangeQuantityAsync(int customerId, int productId, int change)
@@ -123,7 +123,7 @@ namespace BiteRush.BLL.Services
             else
                 _cart.Update(item);
 
-            await _unitOfWork.SaveChangesAsync();
+            await SaveAsync();
         }
 
         public async Task RemoveAsync(int customerId, int productId)
@@ -133,13 +133,29 @@ namespace BiteRush.BLL.Services
                 return;
 
             _cart.Remove(item);
-            await _unitOfWork.SaveChangesAsync();
+            await SaveAsync();
         }
 
         public async Task ClearAsync(int customerId)
         {
             await _cart.ClearAsync(customerId);
-            await _unitOfWork.SaveChangesAsync();
+            await SaveAsync();
+        }
+
+        // SaveChanges -> null, or a message if the database refused the change.
+        // Example: the customer clicks "Add" twice very fast -> both clicks try to add the same row,
+        // the second one is refused (composite PK). The cart is still correct, so we only show a message.
+        private async Task<string?> SaveAsync()
+        {
+            try
+            {
+                await _unitOfWork.SaveChangesAsync();
+                return null;
+            }
+            catch (DbUpdateException)
+            {
+                return "Your cart couldn't be updated. Please try again.";
+            }
         }
     }
 }

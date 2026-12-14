@@ -62,7 +62,7 @@ namespace BiteRush.BLL.Services
             var best = await _products.GetBestSellersAsync(4);
             var sold = await _products.GetSoldQuantitiesAsync();
             dto.TopSellers = best
-                .Select(p => new TopSellerDto { Name = p.NameEn, ImagePath = p.ImagePath, Sold = sold.GetValueOrDefault(p.ProductId) })
+                .Select(p => new TopSellerDto { Name = p.NameEn, NameAr = p.NameAr, ImagePath = p.ImagePath, Sold = sold.GetValueOrDefault(p.ProductId) })
                 .Where(t => t.Sold > 0)
                 .ToList();
 

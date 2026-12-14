@@ -19,7 +19,24 @@ CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("en-US");
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddControllersWithViews(options =>
+{
+    // Errors added with ModelState.AddModelError(...) are shown in Arabic when the site is Arabic
+    options.Filters.Add<TranslateMessagesFilter>();
+
+    // The built-in messages (e.g. a letter typed in the price box) -> our simple messages (Messages.cs)
+    var messages = options.ModelBindingMessageProvider;
+    messages.SetValueMustNotBeNullAccessor(_ => Messages.ForCurrentRequest("This field is required."));
+    messages.SetMissingBindRequiredValueAccessor(_ => Messages.ForCurrentRequest("This field is required."));
+    messages.SetAttemptedValueIsInvalidAccessor((_, _) => Messages.ForCurrentRequest("Please enter a valid value."));
+    messages.SetUnknownValueIsInvalidAccessor(_ => Messages.ForCurrentRequest("Please enter a valid value."));
+    messages.SetValueIsInvalidAccessor(_ => Messages.ForCurrentRequest("Please enter a valid value."));
+    messages.SetValueMustBeANumberAccessor(_ => Messages.ForCurrentRequest("Please enter a number."));
+})
+// [Required], [StringLength], ... messages in English or Arabic (MessagesLocalizer in Messages.cs)
+.AddDataAnnotationsLocalization(options =>
+    options.DataAnnotationLocalizerProvider = (type, factory) => new MessagesLocalizer());
 
 // Database + Repositories + UnitOfWork
 builder.Services.AddDataAccess(
@@ -79,6 +96,9 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddScoped<ProductImageStore>();
 
 var app = builder.Build();
+
+// Messages.cs needs the current request to know the language
+Messages.Init(app.Services.GetRequiredService<IHttpContextAccessor>());
 
 // Create the first admin account (only if no admin exists).
 // Its data comes from the "AdminSeed" section in User Secrets

@@ -56,6 +56,13 @@ namespace Food_Delivery_System___BITERUSH.Helpers
             };
         }
 
+        // A message (TempData, BLL error) in the current language - see Messages.cs
+        public static string Msg(this IHtmlHelper html, object? message)
+        {
+            string text = message?.ToString() ?? "";
+            return html.IsArabic() ? Messages.ToArabic(text) : text;
+        }
+
         // Payment status -> text on the screen
         public static string Payment(this IHtmlHelper html, string paymentStatus)
         {

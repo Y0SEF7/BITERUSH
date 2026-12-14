@@ -1,6 +1,7 @@
 using BiteRush.BLL.DTOs;
 using BiteRush.DAL.Entities;
 using BiteRush.DAL.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace BiteRush.BLL.Services
 {
@@ -52,8 +53,17 @@ namespace BiteRush.BLL.Services
             };
 
             await _customers.AddAsync(customer);
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+
+            try
+            {
+                await _unitOfWork.SaveChangesAsync();
+                return null;
+            }
+            catch (DbUpdateException)
+            {
+                // "Create account" clicked twice -> the unique email index refuses the second one
+                return "This email is already registered.";
+            }
         }
 
         public async Task<LoggedInUserDto?> LoginAsync(LoginDto dto)

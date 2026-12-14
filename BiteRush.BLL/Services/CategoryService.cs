@@ -1,6 +1,7 @@
 using BiteRush.BLL.DTOs;
 using BiteRush.DAL.Entities;
 using BiteRush.DAL.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace BiteRush.BLL.Services
 {
@@ -26,25 +27,17 @@ namespace BiteRush.BLL.Services
 
         public async Task<List<CategoryDto>> GetAllAsync(string? search = null)
         {
-            var categories = await _categories.GetAllWithProductsAsync();
+            // Search + product count + picture run in SQL (BLL -> DAL)
+            var rows = await _categories.GetSummariesAsync(search);
 
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                search = search.Trim();
-                categories = categories
-                    .Where(c => c.NameEn.Contains(search, StringComparison.OrdinalIgnoreCase) || c.NameAr.Contains(search))
-                    .ToList();
-            }
-
-            return categories
-                .OrderBy(c => c.CategoryId)
-                .Select(c => new CategoryDto
+            return rows
+                .Select(r => new CategoryDto
                 {
-                    Id = c.CategoryId,
-                    NameEn = c.NameEn,
-                    NameAr = c.NameAr,
-                    ProductCount = c.Products.Count,
-                    ImagePath = c.Products.Where(p => p.ImagePath != null).Select(p => p.ImagePath).FirstOrDefault()
+                    Id = r.Category.CategoryId,
+                    NameEn = r.Category.NameEn,
+                    NameAr = r.Category.NameAr,
+                    ProductCount = r.ProductCount,
+                    ImagePath = r.ImagePath
                 })
                 .ToList();
         }
@@ -67,8 +60,7 @@ namespace BiteRush.BLL.Services
                 return "A category with this name already exists.";
 
             await _categories.AddAsync(new Category { NameEn = nameEn, NameAr = nameAr });
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+            return await SaveAsync("A category with this name already exists.");
         }
 
         public async Task<string?> UpdateAsync(CategoryFormDto dto)
@@ -86,8 +78,7 @@ namespace BiteRush.BLL.Services
             category.NameEn = nameEn;
             category.NameAr = nameAr;
             _categories.Update(category);
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+            return await SaveAsync("A category with this name already exists.");
         }
 
         public async Task<string?> DeleteAsync(int id)
@@ -101,8 +92,22 @@ namespace BiteRush.BLL.Services
                 return "This category has products. Move them to another category or delete them first.";
 
             _categories.Remove(category);
-            await _unitOfWork.SaveChangesAsync();
-            return null;
+            return await SaveAsync("This category has products. Move them to another category or delete them first.");
+        }
+
+        // SaveChanges -> null, or the message if the database refused the change
+        // (unique category names, or a product was added to the category at the same moment)
+        private async Task<string?> SaveAsync(string errorMessage)
+        {
+            try
+            {
+                await _unitOfWork.SaveChangesAsync();
+                return null;
+            }
+            catch (DbUpdateException)
+            {
+                return errorMessage;
+            }
         }
     }
 }
